@@ -1,7 +1,10 @@
 const $=selector=>document.querySelector(selector);
 const $$=selector=>[...document.querySelectorAll(selector)];
 const loginView=$('#loginView'),dashboard=$('#dashboard'),loginForm=$('#loginForm'),editor=$('#editor'),streamEditor=$('#streamEditor'),editorOverlay=$('#editorOverlay'),sidebar=$('#sidebar'),sidebarOverlay=$('#sidebarOverlay');
-let token=sessionStorage.getItem('jz-admin-token')||'',products=[],orders=[],streams=[],activeView='overview';
+let token=sessionStorage.getItem(adminSession.key)||'',products=[],orders=[],streams=[],activeView='overview';
+const loginMessage = $('#loginMessage');
+const dataMessage = $('#adminDataMessage');
+const sessionExpired = 'Your session expired. Sign in again to continue.';
 
 const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(Number(value)||0);
 const esc=value=>{const node=document.createElement('span');node.textContent=String(value??'');return node.innerHTML};
@@ -10,9 +13,13 @@ const plural=(count,word)=>`${count} ${word}${count===1?'':'s'}`;
 const date=value=>new Date(value).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
 
 async function api(url,options={}){
-  const response=await fetch(url,{...options,headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`,...options.headers}});
+  const requestToken = token;
+  const response=await fetch(url,{...options,headers:{'Content-Type':'application/json',Authorization:`Bearer ${requestToken}`,...options.headers}});
   const result=await response.json().catch(()=>({}));
-  if(response.status===401){signOut();throw new Error(result.error||'Your session expired.')}
+  if(response.status===401){
+    if (requestToken === token) showLogin(sessionExpired);
+    throw new Error(sessionExpired);
+  }
   if(!response.ok)throw new Error(result.error||'Request failed');
   return result;
 }
@@ -21,27 +28,61 @@ function emptyState(icon,title,copy){return `<div class="empty-state"><div><i da
 function initials(name){return String(name||'JZ').split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase()}
 
 function showDashboard(user){
+  const destination = adminSession.destination();
+  if (destination) {
+    location.replace(destination);
+    return;
+  }
   loginView.style.display='none';dashboard.classList.add('visible');
   if(user){$('#accountName').textContent=user.name||user.username;$('#accountAvatar').textContent=initials(user.name||user.username)}
   loadAll();
 }
-function signOut(){
-  token='';sessionStorage.removeItem('jz-admin-token');dashboard.classList.remove('visible');loginView.style.display='grid';$('#password').value='';
+function showLogin(message = '') {
+  token = '';
+  sessionStorage.removeItem(adminSession.key);
+  closeSidebar();
+  closeEditor();
+  closeStreamEditor();
+  dashboard.classList.remove('visible');
+  loginView.style.display = 'grid';
+  $('#password').value = '';
+  loginMessage.textContent = message;
+  $('#username').focus();
+}
+
+async function restoreDashboard() {
+  const restoring = token;
+  try {
+    const { user } = await api('/api/admin/session');
+    if (token === restoring) showDashboard(user);
+  } catch {
+    if (token === restoring) showLogin('Could not verify your session. Sign in to try again.');
+  }
 }
 
 loginForm.addEventListener('submit',async event=>{
   event.preventDefault();const message=$('#loginMessage'),button=loginForm.querySelector('button[type=submit]');message.textContent='';button.disabled=true;
   try{
-    const result=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#username').value,password:$('#password').value})}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error);return data});
-    token=result.token;sessionStorage.setItem('jz-admin-token',token);showDashboard(result.user);
+    const result=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#username').value,password:$('#password').value})}).then(async response=>{const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Could not sign in. Please try again.');return data});
+    token=result.token;sessionStorage.setItem(adminSession.key,token);showDashboard(result.user);
   }catch(error){message.textContent=error.message}finally{button.disabled=false}
 });
-$('#logout').addEventListener('click',signOut);
+$('#logout').addEventListener('click', () => {
+  const outgoingToken = token;
+  showLogin();
+  fetch('/api/admin/logout', { method: 'POST', headers: { Authorization: `Bearer ${outgoingToken}` } }).catch(() => {});
+});
 
 async function loadAll(){
   $('#refreshData').classList.add('loading');
+  dataMessage.hidden = true;
   try{[products,orders,streams]=await Promise.all([api('/api/admin/products'),api('/api/admin/orders'),api('/api/admin/streams')]);renderAll()}
-  catch(error){console.error(error)}finally{$('#refreshData').classList.remove('loading')}
+  catch {
+    if (token) {
+      dataMessage.textContent = 'Some dashboard data could not load. Use Refresh data to try again.';
+      dataMessage.hidden = false;
+    }
+  } finally { $('#refreshData').classList.remove('loading'); }
 }
 function renderAll(){renderOverview();renderProducts();renderStreams();renderOrders();$('#newOrders').textContent=orders.filter(order=>order.status==='new').length;icons()}
 
@@ -88,11 +129,41 @@ function renderOrders(){
 
 const viewMeta={overview:['Overview','Business snapshot'],products:['Products','Inventory management'],streams:['Streams','Video library'],orders:['Orders','Order management']};
 function setView(view){
-  activeView=view;$$('.nav-item').forEach(item=>item.classList.toggle('active',item.dataset.view===view));$$('.app-view').forEach(panel=>panel.classList.toggle('active',panel.id===`${view}View`));
-  $('#viewTitle').textContent=viewMeta[view][0];$('#viewEyebrow').textContent=viewMeta[view][1];$('#newProduct').hidden=['streams','orders'].includes(view);$('#newStream').hidden=view!=='streams';closeSidebar();
+  activeView = view;
+  for (const item of $$('.nav-item[data-view]')) {
+    const selected = item.dataset.view === view;
+    item.classList.toggle('active', selected);
+    if (selected) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  }
+  for (const panel of $$('.app-view')) panel.classList.toggle('active', panel.id === `${view}View`);
+  $('#viewTitle').textContent = viewMeta[view][0];
+  $('#viewEyebrow').textContent = viewMeta[view][1];
+  $('#newProduct').hidden = ['streams', 'orders'].includes(view);
+  $('#newStream').hidden = view !== 'streams';
 }
-$$('.nav-item').forEach(item=>item.addEventListener('click',()=>setView(item.dataset.view)));
-document.addEventListener('click',event=>{const button=event.target.closest('[data-go-view]');if(button)setView(button.dataset.goView);const quickEdit=event.target.closest('[data-quick-edit]');if(quickEdit)openEditor(products.find(product=>product.id===quickEdit.dataset.quickEdit))});
+function viewFromLocation() {
+  const view = location.hash.slice(1);
+  return Object.hasOwn(viewMeta, view) ? view : 'overview';
+}
+function applyViewFromLocation() {
+  setView(viewFromLocation());
+  closeSidebar(false);
+  if (dashboard.classList.contains('visible')) {
+    window.scrollTo(0, 0);
+    $('#viewTitle').focus({ preventScroll: true });
+  }
+}
+window.addEventListener('hashchange', applyViewFromLocation);
+sidebar.addEventListener('click', event => {
+  const link = event.target.closest('[data-view]');
+  if (!link || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  if (link.hash === location.hash) {
+    event.preventDefault();
+    applyViewFromLocation();
+  }
+});
+document.addEventListener('click',event=>{const button=event.target.closest('[data-go-view]');if(button)location.hash=button.dataset.goView;const quickEdit=event.target.closest('[data-quick-edit]');if(quickEdit)openEditor(products.find(product=>product.id===quickEdit.dataset.quickEdit))});
 
 function openEditor(product){
   closeStreamEditor();$('#editorTitle').textContent=product?'Edit product':'Add product';$('#productId').value=product?.id||'';$('#productName').value=product?.name||'';$('#productCategory').value=product?.category||'phones';$('#productPrice').value=product?.price??'';$('#productStock').value=product?.stock??0;$('#productCondition').value=product?.condition||'new';$('#productDescription').value=product?.description||'';$('#productImage').value=product?.image||'';$('#productActive').checked=product?.active!==false;$('#productPhoto').value='';$('#photoName').textContent=product?.image?'Keep current image or choose a replacement':'Choose product image';$('#editorMessage').textContent='';editor.classList.add('open');editorOverlay.classList.add('open');editor.setAttribute('aria-hidden','false');setTimeout(()=>$('#productName').focus(),200);
@@ -103,8 +174,47 @@ function openStreamEditor(stream){
 }
 function closeStreamEditor(){streamEditor.classList.remove('open');editorOverlay.classList.remove('open');streamEditor.setAttribute('aria-hidden','true')}
 $('#newProduct').addEventListener('click',()=>openEditor());$('#newStream').addEventListener('click',()=>openStreamEditor());$('#editorClose').addEventListener('click',closeEditor);$('#editorCancel').addEventListener('click',closeEditor);$('#streamEditorClose').addEventListener('click',closeStreamEditor);$('#streamEditorCancel').addEventListener('click',closeStreamEditor);editorOverlay.addEventListener('click',()=>{closeEditor();closeStreamEditor()});
-function openSidebar(){sidebar.classList.add('open');sidebarOverlay.classList.add('open')}function closeSidebar(){sidebar.classList.remove('open');sidebarOverlay.classList.remove('open')}
-$('#mobileMenu').addEventListener('click',openSidebar);sidebarOverlay.addEventListener('click',closeSidebar);
+const mobileMenu = $('#mobileMenu');
+const mobileSidebar = matchMedia('(max-width: 760px)');
+const adminMain = $('.admin-main');
+function openSidebar() {
+  sidebar.inert = false;
+  adminMain.inert = true;
+  sidebar.classList.add('open');
+  sidebarOverlay.classList.add('open');
+  mobileMenu.setAttribute('aria-expanded', 'true');
+  document.body.classList.add('admin-menu-open');
+  sidebar.querySelector('.nav-item.active')?.focus();
+}
+function closeSidebar(returnFocus = true) {
+  const restoreFocus = mobileSidebar.matches && sidebar.classList.contains('open');
+  sidebar.classList.remove('open');
+  sidebarOverlay.classList.remove('open');
+  sidebar.inert = mobileSidebar.matches;
+  adminMain.inert = false;
+  document.body.classList.remove('admin-menu-open');
+  mobileMenu.setAttribute('aria-expanded', 'false');
+  if (restoreFocus && returnFocus) mobileMenu.focus();
+}
+mobileMenu.addEventListener('click',openSidebar);
+$('#closeMobileMenu').addEventListener('click', () => closeSidebar());
+sidebarOverlay.addEventListener('click', () => closeSidebar());
+mobileSidebar.addEventListener('change', () => closeSidebar(false));
+sidebar.addEventListener('keydown', event => {
+  if (event.key !== 'Tab' || !sidebar.classList.contains('open')) return;
+  const controls = [...sidebar.querySelectorAll('a[href], button:not(:disabled)')];
+  const first = controls[0];
+  const last = controls.at(-1);
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+closeSidebar();
+setView(viewFromLocation());
 $('#refreshData').addEventListener('click',loadAll);$('#productSearch').addEventListener('input',renderProducts);$('#productFilter').addEventListener('change',renderProducts);$('#streamSearch').addEventListener('input',renderStreams);$('#streamFilter').addEventListener('change',renderStreams);$('#orderSearch').addEventListener('input',renderOrders);$('#orderFilter').addEventListener('change',renderOrders);
 
 $('#productsTable').addEventListener('click',async event=>{
@@ -144,4 +254,6 @@ $('#streamForm').addEventListener('submit',async event=>{
 });
 document.addEventListener('keydown',event=>{if(event.key==='Escape'){closeEditor();closeStreamEditor();closeSidebar()}});
 
-icons();if(token)showDashboard();
+icons();
+if (token) restoreDashboard();
+else if (new URLSearchParams(location.search).get('expired') === '1') showLogin(sessionExpired);

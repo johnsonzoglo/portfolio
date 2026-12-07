@@ -3,22 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#101210">
-  <title>JZ Market Admin</title>
+  <meta name="theme-color" content="#252044">
+  <title>JZ Admin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="interface.css">
 </head>
 <body class="admin-page">
   <section class="admin-login" id="loginView">
-    <div class="login-brand" aria-label="JZ Market"><span>JZ</span><strong>Market Admin</strong></div>
+    <div class="login-brand" aria-label="JZ Admin"><span>JZ</span><strong>Site Admin</strong></div>
     <form id="loginForm" class="login-panel">
       <div class="login-icon"><i data-lucide="lock-keyhole"></i></div>
-      <p class="eyebrow">Secure workspace</p>
       <h1>Welcome back</h1>
-      <p class="login-copy">Sign in to manage the JZ Market storefront.</p>
-      <label>Username<input id="username" autocomplete="username" value="owner" required></label>
+      <p class="login-copy">Manage your portfolio, Academy, and Market.</p>
+      <label>Email or username<input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required></label>
       <label>Password<input id="password" type="password" autocomplete="current-password" required autofocus></label>
       <p class="form-message" id="loginMessage" role="alert"></p>
       <button class="primary-button" type="submit"><span>Sign in</span><i data-lucide="arrow-right"></i></button>
@@ -28,19 +28,30 @@
 
   <div class="admin-shell" id="dashboard">
     <aside class="sidebar" id="sidebar">
-      <a class="sidebar-brand" href="index.html"><span>JZ</span><strong>Market</strong></a>
-      <nav class="sidebar-nav" aria-label="Admin navigation">
-        <button class="nav-item active" data-view="overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></button>
-        <button class="nav-item" data-view="products"><i data-lucide="package"></i><span>Products</span></button>
-        <button class="nav-item" data-view="streams"><i data-lucide="clapperboard"></i><span>Streams</span></button>
-        <button class="nav-item" data-view="orders"><i data-lucide="shopping-bag"></i><span>Orders</span><b id="newOrders">0</b></button>
-      </nav>
-      <div class="sidebar-section">
-        <span>Manage</span>
-        <a href="operations.html"><i data-lucide="chart-no-axes-combined"></i> Operations</a>
-        <a href="team.html"><i data-lucide="users"></i> Team access</a>
-        <a href="shop.html" target="_blank" rel="noopener"><i data-lucide="external-link"></i> View market</a>
+      <div class="sidebar-heading">
+        <a class="sidebar-brand" href="admin.html"><span>JZ</span><strong>Site Admin</strong></a>
+        <button class="icon-button sidebar-close" id="closeMobileMenu" type="button" aria-label="Close navigation">×</button>
       </div>
+      <nav class="sidebar-nav" aria-label="Admin navigation">
+        <a class="nav-item active" href="#overview" data-view="overview" aria-current="page"><i data-lucide="layout-dashboard" aria-hidden="true"></i><span>Overview</span></a>
+        <section class="admin-nav-group" aria-labelledby="market-nav">
+          <h2 id="market-nav">Market</h2>
+          <a class="nav-item" href="#products" data-view="products"><i data-lucide="package" aria-hidden="true"></i><span>Products</span></a>
+          <a class="nav-item" href="#orders" data-view="orders"><i data-lucide="shopping-bag" aria-hidden="true"></i><span>Orders</span><b id="newOrders">0</b></a>
+          <a class="nav-item" href="operations.html"><i data-lucide="chart-no-axes-combined" aria-hidden="true"></i><span>Operations</span></a>
+          <a class="nav-item" href="shop.html" target="_blank" rel="noopener"><i data-lucide="external-link" aria-hidden="true"></i><span>View market<span class="nav-sr-only"> (opens in a new tab)</span></span></a>
+        </section>
+        <section class="admin-nav-group" aria-labelledby="content-nav">
+          <h2 id="content-nav">Content</h2>
+          <a class="nav-item" href="portfolio-admin.html"><i data-lucide="images" aria-hidden="true"></i><span>Portfolio previews</span></a>
+          <a class="nav-item" href="academy-admin.html"><i data-lucide="book-open" aria-hidden="true"></i><span>Academy courses</span></a>
+          <a class="nav-item" href="#streams" data-view="streams"><i data-lucide="clapperboard" aria-hidden="true"></i><span>Streams</span></a>
+        </section>
+        <section class="admin-nav-group" aria-labelledby="settings-nav">
+          <h2 id="settings-nav">Access</h2>
+          <a class="nav-item" href="team.html"><i data-lucide="users" aria-hidden="true"></i><span>Team access</span></a>
+        </section>
+      </nav>
       <div class="account-block">
         <div class="account-avatar" id="accountAvatar">JZ</div>
         <div><strong id="accountName">Owner</strong><span>Administrator</span></div>
@@ -50,21 +61,29 @@
 
     <main class="admin-main">
       <header class="topbar">
-        <button class="icon-button mobile-menu" id="mobileMenu" type="button" title="Open navigation" aria-label="Open navigation"><i data-lucide="menu"></i></button>
-        <div><p class="eyebrow" id="viewEyebrow">Business snapshot</p><h1 id="viewTitle">Overview</h1></div>
+        <button class="icon-button mobile-menu" id="mobileMenu" type="button" title="Open navigation" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu"></i></button>
+        <div><p class="eyebrow" id="viewEyebrow">Business snapshot</p><h1 id="viewTitle" tabindex="-1">Overview</h1></div>
         <div class="topbar-actions">
           <button class="icon-button" id="refreshData" type="button" title="Refresh data" aria-label="Refresh data"><i data-lucide="refresh-cw"></i></button>
           <button class="primary-button compact" id="newProduct" type="button"><i data-lucide="plus"></i><span>Add product</span></button>
           <button class="primary-button compact" id="newStream" type="button" hidden><i data-lucide="upload"></i><span>Upload stream</span></button>
         </div>
       </header>
+      <p id="adminDataMessage" class="admin-data-message" role="status" hidden></p>
 
       <section class="app-view active" id="overviewView">
+        <section class="admin-content-overview" aria-labelledby="content-tools-title">
+          <div><h2 id="content-tools-title">Site content</h2><p>Update what visitors see across your portfolio and Academy.</p></div>
+          <div class="admin-content-links">
+            <a href="portfolio-admin.html"><i data-lucide="images" aria-hidden="true"></i><span><strong>Portfolio previews</strong><small>Images and video for each card</small></span><span aria-hidden="true">↗</span></a>
+            <a href="academy-admin.html"><i data-lucide="book-open" aria-hidden="true"></i><span><strong>Academy courses</strong><small>Lessons, drafts, and publishing</small></span><span aria-hidden="true">↗</span></a>
+          </div>
+        </section>
         <div class="metric-strip">
-          <article><span>Revenue</span><strong id="overviewRevenue">$0</strong><small>Non-cancelled orders</small></article>
-          <article><span>Open orders</span><strong id="overviewOpen">0</strong><small>Awaiting completion</small></article>
-          <article><span>Products</span><strong id="overviewProducts">0</strong><small id="overviewStock">0 units in stock</small></article>
-          <article><span>Low stock</span><strong id="overviewLow">0</strong><small>Below 3 units</small></article>
+          <article><i data-lucide="chart-no-axes-column" aria-hidden="true"></i><span>Revenue</span><strong id="overviewRevenue">$0</strong><small>Non-cancelled orders</small></article>
+          <article><i data-lucide="shopping-bag" aria-hidden="true"></i><span>Open orders</span><strong id="overviewOpen">0</strong><small>Awaiting completion</small></article>
+          <article><i data-lucide="package" aria-hidden="true"></i><span>Products</span><strong id="overviewProducts">0</strong><small id="overviewStock">0 units in stock</small></article>
+          <article><i data-lucide="triangle-alert" aria-hidden="true"></i><span>Low stock</span><strong id="overviewLow">0</strong><small>Below 3 units</small></article>
         </div>
         <div class="overview-grid">
           <section class="workspace-section">
@@ -151,9 +170,10 @@
       <footer class="drawer-actions"><button class="secondary-button" type="button" id="streamEditorCancel">Cancel</button><button class="primary-button" type="submit"><i data-lucide="save"></i><span id="streamSaveLabel">Upload stream</span></button></footer>
     </form>
   </div>
-  <button class="sidebar-overlay" id="sidebarOverlay" type="button" aria-label="Close navigation"></button>
+  <button class="sidebar-overlay" id="sidebarOverlay" type="button" aria-label="Close navigation" tabindex="-1"></button>
 
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="admin-session.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>

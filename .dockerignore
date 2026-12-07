@@ -9,3 +9,8 @@ compose*.yaml
 compose*.yml
 README.md
 assets/uploads
+data/users.json
+data/users.json.*.tmp
+data/academy.json
+data/academy.json.*.tmp
+data/portfolio-media

@@ -8,10 +8,7 @@ WORKDIR /app
 
 COPY --chown=node:node . .
 
-# Let the first deployment create the owner with ADMIN_PASSWORD instead of
-# shipping the local development account into the persistent volume.
-RUN rm -f /app/data/users.json \
-    && mkdir -p /app/assets/uploads \
+RUN mkdir -p /app/assets/uploads \
     && chown -R node:node /app/data /app/assets/uploads
 
 USER node

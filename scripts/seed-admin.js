@@ -1,6 +1,6 @@
-const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
+const readline = require('node:readline/promises');
+const { seedOwner } = require('../owner-account');
 
 const dataDirectory = path.join(__dirname, '..', 'data');
 const usersFile = path.join(dataDirectory, 'users.json');
@@ -53,43 +53,22 @@ function readHidden(prompt) {
   });
 }
 
-function hashPassword(password) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  return `${salt}:${crypto.scryptSync(password, salt, 64).toString('hex')}`;
+async function readEmail() {
+  if (process.env.ADMIN_EMAIL) return process.env.ADMIN_EMAIL;
+  if (!process.stdin.isTTY) throw new Error('Set ADMIN_EMAIL or run this command in an interactive terminal.');
+  const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return await prompt.question('Owner email: ');
+  } finally {
+    prompt.close();
+  }
 }
 
 async function main() {
+  const email = await readEmail();
   const password = await readHidden('New owner password: ');
-  if (password.length < 12) throw new Error('Password must contain at least 12 characters.');
-
-  fs.mkdirSync(dataDirectory, { recursive: true });
-  let users = [];
-  try {
-    users = JSON.parse(fs.readFileSync(usersFile, 'utf8'));
-    if (!Array.isArray(users)) users = [];
-  } catch {}
-
-  const owner = users.find(user => user.username === 'owner');
-  if (owner) {
-    owner.passwordHash = hashPassword(password);
-    owner.active = true;
-    owner.role = 'owner';
-  } else {
-    users.unshift({
-      id: crypto.randomUUID(),
-      username: 'owner',
-      name: 'Johnson Zoglo',
-      role: 'owner',
-      passwordHash: hashPassword(password),
-      active: true,
-      createdAt: new Date().toISOString()
-    });
-  }
-
-  const temporary = `${usersFile}.tmp`;
-  fs.writeFileSync(temporary, JSON.stringify(users, null, 2));
-  fs.renameSync(temporary, usersFile);
-  console.log('Owner password seeded successfully.');
+  seedOwner(usersFile, { email, password, reset: true });
+  console.log('Owner credentials saved.');
 }
 
 main().catch(error => {

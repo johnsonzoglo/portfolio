@@ -2,6 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { hashPassword, seedOwner } = require('./owner-account');
 
 const ROOT = __dirname;
 const DATA = path.join(ROOT, 'data');
@@ -9,21 +10,39 @@ const PRODUCTS_FILE = path.join(DATA, 'products.json');
 const ORDERS_FILE = path.join(DATA, 'orders.json');
 const USERS_FILE = path.join(DATA, 'users.json');
 const STREAMS_FILE = path.join(DATA, 'streams.json');
+const PORTFOLIO_MEDIA = path.join(DATA, 'portfolio-media');
+const PORTFOLIO_CARDS = [
+  { id: 'content-creator', title: 'Content Creator', section: 'What I do' },
+  { id: 'gamer', title: 'Gamer', section: 'What I do' },
+  { id: 'web-developer', title: 'Web Developer', section: 'What I do' },
+  { id: 'photographer', title: 'Photographer', section: 'What I do' },
+  { id: 'the-next-level', title: 'The Next Level', section: 'Selected work' },
+  { id: 'focus-and-ambition', title: 'Focus & Ambition', section: 'Selected work', image: 'assets/johnson-zoglo-portrait.png', alt: 'Johnson Zoglo at his desk' },
+  { id: 'strong-tower', title: 'Strong Tower', section: 'Selected work' }
+];
+const portfolioTypes = {
+  'image/jpeg': { extension: '.jpg', limit: 5_000_000 },
+  'image/png': { extension: '.png', limit: 5_000_000 },
+  'image/webp': { extension: '.webp', limit: 5_000_000 },
+  'video/mp4': { extension: '.mp4', limit: 100_000_000 },
+  'video/webm': { extension: '.webm', limit: 100_000_000 }
+};
 const UPLOADS = path.join(ROOT, 'assets', 'uploads');
 const PORT = Number(process.env.PORT || 8002);
 const HOST = process.env.HOST || '0.0.0.0';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const sessions = new Map();
 const loginAttempts = new Map();
 let writeQueue = Promise.resolve();
 
 fs.mkdirSync(DATA, { recursive: true });
 fs.mkdirSync(UPLOADS, { recursive: true });
+fs.mkdirSync(PORTFOLIO_MEDIA, { recursive: true });
 const business = require('./business')(ROOT);
-const hashPassword=(password,salt=crypto.randomBytes(16).toString('hex'))=>`${salt}:${crypto.scryptSync(password,salt,64).toString('hex')}`;
+const academy = require('./academy-store')(path.join(DATA, 'academy.json'));
 const verifyPassword=(password,stored)=>{try{const[salt,hash]=stored.split(':'),actual=crypto.scryptSync(password,salt,64),expected=Buffer.from(hash,'hex');return actual.length===expected.length&&crypto.timingSafeEqual(actual,expected)}catch{return false}};
-const createOwner=password=>({id:crypto.randomUUID(),username:'owner',name:'Johnson Zoglo',role:'owner',passwordHash:hashPassword(password),active:true,createdAt:new Date().toISOString()});
-if(!fs.existsSync(USERS_FILE))fs.writeFileSync(USERS_FILE,JSON.stringify(ADMIN_PASSWORD?[createOwner(ADMIN_PASSWORD)]:[],null,2));
+if (seedOwner(USERS_FILE, { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD })) {
+  console.log('Initial owner account created.');
+}
 if(!fs.existsSync(STREAMS_FILE))fs.writeFileSync(STREAMS_FILE,'[]');
 
 const mime = { '.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.webp':'image/webp','.mp4':'video/mp4','.webm':'video/webm','.ogg':'video/ogg','.ogv':'video/ogg','.mov':'video/quicktime','.ico':'image/x-icon' };
@@ -31,7 +50,7 @@ const readJson = (file, fallback=[]) => { try { return JSON.parse(fs.readFileSyn
 const writeJson = (file, value) => {
   writeQueue = writeQueue.then(async () => {
     const temporary = `${file}.tmp`;
-    await fs.promises.writeFile(temporary, JSON.stringify(value, null, 2));
+    await fs.promises.writeFile(temporary, JSON.stringify(value, null, 2), { mode: file === USERS_FILE ? 0o600 : 0o666 });
     await fs.promises.rename(temporary, file);
   });
   return writeQueue;
@@ -42,10 +61,80 @@ const clean = (value, max=200) => String(value || '').trim().slice(0,max);
 const money = value => Math.round(Number(value) * 100) / 100;
 const authorized = req => { const token=(req.headers.authorization||'').replace('Bearer ',''); const session=sessions.get(token); return session && session.expiry>Date.now()?session:null; };
 
+function portfolioMediaFile(id) {
+  return path.join(PORTFOLIO_MEDIA, `${id}.json`);
+}
+
+function listPortfolioMedia() {
+  return PORTFOLIO_CARDS.map(card => ({
+    image: '', video: '', alt: '', ...card, ...readJson(portfolioMediaFile(card.id), {})
+  }));
+}
+
+function safePortfolioSource(value, kind) {
+  if (typeof value !== 'string' || value.length > 2000) return null;
+  const source = value.trim();
+  if (!source) return '';
+  const localFile = /^\/?assets\/(?:[\w.-]+\/)*[\w.-]+$/.test(source);
+  const extensions = kind === 'image' ? /\.(?:png|jpe?g|webp)$/i : /\.(?:mp4|webm)$/i;
+  if (localFile && extensions.test(source) && !source.split('/').includes('..')) return source.replace(/^\//, '');
+  try {
+    const url = new URL(source);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeUpload(req, destination, limit) {
+  if (Number(req.headers['content-length']) > limit) return null;
+  const temporary = `${destination}.upload`;
+  let size = 0;
+  let handle;
+  try {
+    handle = await fs.promises.open(temporary, 'wx');
+    for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+      size += chunk.length;
+      if (size > limit) return null;
+      await handle.write(chunk);
+    }
+    if (!size) return 0;
+    await handle.close();
+    handle = null;
+    await fs.promises.rename(temporary, destination);
+    return size;
+  } finally {
+    if (handle) await handle.close();
+    await fs.promises.rm(temporary, { force: true });
+  }
+}
+
 async function api(req,res,url) {
   if (req.method==='POST' && url.pathname==='/api/admin/login') {
-    const ip=req.socket.remoteAddress||'local',attempt=loginAttempts.get(ip)||{count:0,until:0};if(attempt.count>=5&&attempt.until>Date.now())return json(res,429,{error:'Too many attempts. Try again in 15 minutes.'});
-    const data=await body(req,10000),username=clean(data.username||'owner',50).toLowerCase(),user=readJson(USERS_FILE).find(item=>item.username===username&&item.active!==false);if(!user||!verifyPassword(clean(data.password,200),user.passwordHash)){loginAttempts.set(ip,{count:attempt.count+1,until:Date.now()+15*60*1000});return json(res,401,{error:'Incorrect username or password'});}loginAttempts.delete(ip);
+    const ip = req.socket.remoteAddress || 'local';
+    const now = Date.now();
+    const previousAttempt = loginAttempts.get(ip);
+    const attempt = previousAttempt?.until > now ? previousAttempt : { count: 0, until: now + 15 * 60 * 1000 };
+    if (attempt.count >= 5) {
+      const remaining = Math.ceil((attempt.until - now) / 1000);
+      res.setHeader('Retry-After', String(remaining));
+      const minutes = Math.ceil(remaining / 60);
+      return json(res, 429, { error: `Too many attempts. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.` });
+    }
+    const data = await body(req, 10000);
+    const identifier = clean(data.email || data.username || 'owner', 254).toLowerCase();
+    const user = readJson(USERS_FILE).find(account =>
+      account.active !== false && (account.email || account.username) === identifier
+    );
+    const password = typeof data.password === 'string' ? data.password : '';
+    const valid = user && (user.email
+      ? password.length <= 200 && verifyPassword(password, user.passwordHash)
+      : verifyPassword(clean(password, 200), user.passwordHash));
+    if (!valid) {
+      loginAttempts.set(ip, { count: attempt.count + 1, until: attempt.until });
+      return json(res, 401, { error: 'Incorrect email, username, or password' });
+    }
+    loginAttempts.delete(ip);
     const token=crypto.randomBytes(24).toString('hex');sessions.set(token,{expiry:Date.now()+8*60*60*1000,user:{id:user.id,username:user.username,name:user.name,role:user.role}});business.audit('auth.login',user.username,user.username);return json(res,200,{token,expiresIn:28800,user:{name:user.name,username:user.username,role:user.role}});
   }
   if (req.method==='GET' && url.pathname==='/api/products') {
@@ -57,6 +146,11 @@ async function api(req,res,url) {
   if (req.method==='GET' && url.pathname==='/api/streams') {
     return json(res,200,readJson(STREAMS_FILE).filter(stream=>stream.published!==false).sort((a,b)=>(Number(b.featured)-Number(a.featured))||String(b.date).localeCompare(String(a.date))));
   }
+  if (req.method === 'GET' && url.pathname === '/api/academy/courses') {
+    const courses = await academy.list();
+    return json(res, 200, courses.filter(course => course.published));
+  }
+  if (req.method === 'GET' && url.pathname === '/api/portfolio/media') return json(res, 200, listPortfolioMedia());
   if (req.method==='POST' && url.pathname==='/api/orders') {
     const data=await body(req,200000); const customer=data.customer||{}; const requested=Array.isArray(data.items)?data.items:[];
     if(!clean(customer.name)||!clean(customer.email)||!clean(customer.phone)||!clean(customer.address)||!requested.length) return json(res,400,{error:'Complete your contact, delivery, and cart information.'});
@@ -68,6 +162,56 @@ async function api(req,res,url) {
   }
   if (!url.pathname.startsWith('/api/admin/')) return json(res,404,{error:'API route not found'});
   const session=authorized(req);if (!session) return json(res,401,{error:'Please sign in again.'});
+  if (req.method === 'GET' && url.pathname === '/api/admin/session') {
+    return json(res, 200, { user: session.user });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/admin/logout') {
+    sessions.delete((req.headers.authorization || '').replace('Bearer ', ''));
+    return json(res, 200, { ok: true });
+  }
+  if (url.pathname.startsWith('/api/admin/portfolio/')) {
+    if (!['owner', 'manager'].includes(session.user.role)) return json(res, 403, { error: 'Portfolio editing requires owner or manager access.' });
+    if (req.method === 'GET' && url.pathname === '/api/admin/portfolio/media') return json(res, 200, listPortfolioMedia());
+    if (req.method === 'POST' && url.pathname === '/api/admin/portfolio/upload') {
+      const mediaType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+      const type = Object.hasOwn(portfolioTypes, mediaType) ? portfolioTypes[mediaType] : null;
+      if (!type) return json(res, 415, { error: 'Choose a JPG, PNG, WebP, MP4, or WebM file.' });
+      const name = `portfolio-${crypto.randomUUID()}${type.extension}`;
+      const size = await writeUpload(req, path.join(UPLOADS, name), type.limit);
+      if (size === null) return json(res, 413, { error: `File must be at most ${type.limit / 1_000_000} MB.` });
+      if (size === 0) return json(res, 400, { error: 'The selected file is empty.' });
+      return json(res, 201, { url: `assets/uploads/${name}` });
+    }
+    const id = url.pathname.match(/^\/api\/admin\/portfolio\/media\/([a-z-]+)$/)?.[1];
+    const card = PORTFOLIO_CARDS.find(item => item.id === id);
+    if (req.method === 'PUT' && card) {
+      const data = await body(req, 15000);
+      const image = safePortfolioSource(data?.image, 'image');
+      const video = safePortfolioSource(data?.video, 'video');
+      if (image === null || video === null) return json(res, 400, { error: 'Use an uploaded file or a direct HTTPS media link.' });
+      const media = { image, video, alt: clean(data.alt, 180) };
+      await writeJson(portfolioMediaFile(id), media);
+      return json(res, 200, { ...card, ...media });
+    }
+    return json(res, 404, { error: 'Portfolio route not found.' });
+  }
+  if (url.pathname.startsWith('/api/admin/academy/')) {
+    if (!['owner', 'manager'].includes(session.user.role)) return json(res, 403, { error: 'Academy editing requires owner or manager access.' });
+    const collection = url.pathname === '/api/admin/academy/courses';
+    if (collection && req.method === 'GET') return json(res, 200, await academy.list());
+    const courseId = url.pathname.match(/^\/api\/admin\/academy\/courses\/([\w-]+)$/)?.[1];
+    if ((collection && req.method === 'POST') || (courseId && req.method === 'PUT')) {
+      try {
+        const course = await academy.save(await body(req, 1_500_000), courseId);
+        if (!course) return json(res, 404, { error: 'Course not found.' });
+        return json(res, courseId ? 200 : 201, course);
+      } catch (error) {
+        if (error.code) throw error;
+        return json(res, 400, { error: error.message });
+      }
+    }
+    return json(res, 404, { error: 'Academy route not found.' });
+  }
   if (req.method==='GET' && url.pathname==='/api/admin/products') return json(res,200,readJson(PRODUCTS_FILE));
   if (req.method==='GET' && url.pathname==='/api/admin/streams') return json(res,200,readJson(STREAMS_FILE).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))));
   if(req.method==='POST' && url.pathname==='/api/admin/streams') {
@@ -75,9 +219,10 @@ async function api(req,res,url) {
     if(!extension)return json(res,415,{error:'Choose an MP4, WebM, OGG, or MOV video.'});
     const title=clean(url.searchParams.get('title'),80),game=clean(url.searchParams.get('game'),50),date=clean(url.searchParams.get('date'),20);
     if(!title||!game||!/^\d{4}-\d{2}-\d{2}$/.test(date))return json(res,400,{error:'Title, category, and a valid date are required.'});
-    const declared=Number(req.headers['content-length']||0);if(declared>500_000_000)return json(res,413,{error:'Video must be smaller than 500MB.'});
-    const id=crypto.randomUUID(),name=`stream-${id}${extension}`,temporary=path.join(UPLOADS,`${name}.upload`),destination=path.join(UPLOADS,name);
-    let size=0,handle;try{handle=await fs.promises.open(temporary,'wx');for await(const chunk of req){size+=chunk.length;if(size>500_000_000)throw new Error('VIDEO_TOO_LARGE');await handle.write(chunk)}await handle.close();handle=null;await fs.promises.rename(temporary,destination)}catch(error){if(handle)await handle.close().catch(()=>{});await fs.promises.rm(temporary,{force:true});if(error.message==='VIDEO_TOO_LARGE')return json(res,413,{error:'Video must be smaller than 500MB.'});throw error}
+    const id=crypto.randomUUID(),name=`stream-${id}${extension}`;
+    const size=await writeUpload(req,path.join(UPLOADS,name),500_000_000);
+    if(size===null)return json(res,413,{error:'Video must be smaller than 500MB.'});
+    if(size===0)return json(res,400,{error:'The selected video is empty.'});
     const streams=readJson(STREAMS_FILE),stream={id,title,game,date,src:`assets/uploads/${name}`,size,published:url.searchParams.get('published')!=='false',featured:url.searchParams.get('featured')==='true',createdAt:new Date().toISOString()};if(stream.featured)streams.forEach(item=>item.featured=false);streams.unshift(stream);await writeJson(STREAMS_FILE,streams);business.audit('stream.created',stream.title,session.user.username);return json(res,201,stream);
   }
   const streamMatch=url.pathname.match(/^\/api\/admin\/streams\/([^/]+)$/);
@@ -105,14 +250,22 @@ async function api(req,res,url) {
   if(req.method==='GET'&&url.pathname==='/api/admin/backup')return json(res,200,{...business.backup(readJson(PRODUCTS_FILE),readJson(ORDERS_FILE)),users:readJson(USERS_FILE)});
   if(req.method==='POST'&&url.pathname==='/api/admin/restore'){if(session.user.role!=='owner')return json(res,403,{error:'Owner access required'});const data=await body(req,10_000_000);if(!Array.isArray(data.products)||!Array.isArray(data.orders)||!data.settings)return json(res,400,{error:'Invalid backup file'});await writeJson(PRODUCTS_FILE,data.products);await writeJson(ORDERS_FILE,data.orders);if(Array.isArray(data.users)&&data.users.length)await writeJson(USERS_FILE,data.users);business.write('settings',data.settings);business.write('discounts',Array.isArray(data.discounts)?data.discounts:[]);business.write('audit',Array.isArray(data.audit)?data.audit:[]);business.audit('backup.restored',`Restored ${data.products.length} products and ${data.orders.length} orders`,session.user.username);return json(res,200,{ok:true});}
   if(req.method==='GET'&&url.pathname==='/api/admin/users'){if(session.user.role!=='owner')return json(res,403,{error:'Owner access required'});return json(res,200,readJson(USERS_FILE).map(({passwordHash,...user})=>user));}
-  if(req.method==='POST'&&url.pathname==='/api/admin/users'){if(session.user.role!=='owner')return json(res,403,{error:'Owner access required'});const data=await body(req,50000),users=readJson(USERS_FILE),username=clean(data.username,50).toLowerCase();if(!username||clean(data.password,200).length<8)return json(res,400,{error:'Username and password of at least 8 characters are required'});if(users.some(u=>u.username===username))return json(res,409,{error:'Username already exists'});const user={id:crypto.randomUUID(),username,name:clean(data.name,100)||username,role:['owner','manager','staff'].includes(data.role)?data.role:'staff',passwordHash:hashPassword(data.password),active:true,createdAt:new Date().toISOString()};users.push(user);await writeJson(USERS_FILE,users);business.audit('user.created',`${user.username} · ${user.role}`,session.user.username);const{passwordHash,...safe}=user;return json(res,201,safe);}
-  const userMatch=url.pathname.match(/^\/api\/admin\/users\/([^/]+)$/);if(userMatch&&req.method==='PATCH'){if(session.user.role!=='owner')return json(res,403,{error:'Owner access required'});const data=await body(req,50000),users=readJson(USERS_FILE),user=users.find(u=>u.id===decodeURIComponent(userMatch[1]));if(!user)return json(res,404,{error:'User not found'});if(data.password){if(String(data.password).length<8)return json(res,400,{error:'Password must be at least 8 characters'});user.passwordHash=hashPassword(data.password)}if(['owner','manager','staff'].includes(data.role))user.role=data.role;if(typeof data.active==='boolean')user.active=data.active;await writeJson(USERS_FILE,users);business.audit('user.updated',user.username,session.user.username);const{passwordHash,...safe}=user;return json(res,200,safe);}
+  if(req.method==='POST'&&url.pathname==='/api/admin/users'){if(session.user.role!=='owner')return json(res,403,{error:'Owner access required'});const data=await body(req,50000),users=readJson(USERS_FILE),username=clean(data.username,50).toLowerCase();if(!username||clean(data.password,200).length<8)return json(res,400,{error:'Username and password of at least 8 characters are required'});if(users.some(u=>u.username===username||u.email===username))return json(res,409,{error:'Username already exists'});const user={id:crypto.randomUUID(),username,name:clean(data.name,100)||username,role:['owner','manager','staff'].includes(data.role)?data.role:'staff',passwordHash:hashPassword(data.password),active:true,createdAt:new Date().toISOString()};users.push(user);await writeJson(USERS_FILE,users);business.audit('user.created',`${user.username} · ${user.role}`,session.user.username);const{passwordHash,...safe}=user;return json(res,201,safe);}
+  const userMatch=url.pathname.match(/^\/api\/admin\/users\/([^/]+)$/);if(userMatch&&req.method==='PATCH'){if(session.user.role!=='owner')return json(res,403,{error:'Owner access required'});const data=await body(req,50000),users=readJson(USERS_FILE),user=users.find(u=>u.id===decodeURIComponent(userMatch[1]));if(!user)return json(res,404,{error:'User not found'});if(data.password){if(typeof data.password!=='string'||data.password.length<(user.email?12:8)||data.password.length>200)return json(res,400,{error:user.email?'Password must contain 12 to 200 characters':'Password must contain 8 to 200 characters'});user.passwordHash=hashPassword(data.password)}if(['owner','manager','staff'].includes(data.role))user.role=data.role;if(typeof data.active==='boolean')user.active=data.active;await writeJson(USERS_FILE,users);business.audit('user.updated',user.username,session.user.username);const{passwordHash,...safe}=user;return json(res,200,safe);}
   return json(res,404,{error:'Admin route not found'});
 }
 
 function normalizeProduct(data){return{name:clean(data.name,100),category:clean(data.category,30).toLowerCase(),price:money(data.price),stock:Math.max(0,Math.floor(Number(data.stock)||0)),condition:['new','used','refurbished'].includes(data.condition)?data.condition:'new',description:clean(data.description,500),image:clean(data.image,500),art:clean(data.art,40),active:data.active!==false};}
 
-function serveStatic(req,res,url){let relative=decodeURIComponent(url.pathname);if(relative==='/')relative='/index.html';const file=path.resolve(ROOT,`.${relative}`);if(!file.startsWith(ROOT+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404,{'Content-Type':'text/plain'});return res.end('404 - File not found');}const stat=fs.statSync(file),type=mime[path.extname(file).toLowerCase()]||'application/octet-stream',range=req.headers.range;if(range){const match=range.match(/^bytes=(\d*)-(\d*)$/);if(!match||(!match[1]&&!match[2])){res.writeHead(416,{'Content-Range':`bytes */${stat.size}`});return res.end()}const suffix=!match[1]&&match[2]?Number(match[2]):0,start=suffix?Math.max(0,stat.size-suffix):Number(match[1]),end=suffix?stat.size-1:(match[2]?Math.min(Number(match[2]),stat.size-1):stat.size-1);if(!Number.isFinite(start)||!Number.isFinite(end)||start>end||start>=stat.size){res.writeHead(416,{'Content-Range':`bytes */${stat.size}`});return res.end()}res.writeHead(206,{'Content-Type':type,'Content-Length':end-start+1,'Content-Range':`bytes ${start}-${end}/${stat.size}`,'Accept-Ranges':'bytes','Cache-Control':'no-cache'});if(req.method==='HEAD')return res.end();return fs.createReadStream(file,{start,end}).pipe(res)}res.writeHead(200,{'Content-Type':type,'Content-Length':stat.size,'Accept-Ranges':'bytes','Cache-Control':'no-cache'});if(req.method==='HEAD')return res.end();fs.createReadStream(file).pipe(res);}
+function isPublicFile(file) {
+  if (!file.startsWith(ROOT + path.sep)) return false;
+  const relative = path.relative(ROOT, file).split(path.sep).join('/').toLowerCase();
+  if (/^assets\/(?:[\w.-]+\/)*[\w.-]+\.(?:png|jpe?g|svg|webp|mp4|webm|ogg|ogv|mov|ico)$/.test(relative)) return true;
+  return /^[\w-]+\.(?:html|css|js|ico)$/.test(relative)
+    && !['server.js', 'business.js', 'owner-account.js', 'academy-store.js'].includes(relative);
+}
+
+function serveStatic(req,res,url){res.setHeader('X-Content-Type-Options','nosniff');let relative=decodeURIComponent(url.pathname);if(relative==='/')relative='/index.html';const file=path.resolve(ROOT,`.${relative}`);if(!isPublicFile(file)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404,{'Content-Type':'text/plain'});return res.end('404 - File not found');}const stat=fs.statSync(file),type=mime[path.extname(file).toLowerCase()]||'application/octet-stream',range=req.headers.range;if(range){const match=range.match(/^bytes=(\d*)-(\d*)$/);if(!match||(!match[1]&&!match[2])){res.writeHead(416,{'Content-Range':`bytes */${stat.size}`});return res.end()}const suffix=!match[1]&&match[2]?Number(match[2]):0,start=suffix?Math.max(0,stat.size-suffix):Number(match[1]),end=suffix?stat.size-1:(match[2]?Math.min(Number(match[2]),stat.size-1):stat.size-1);if(!Number.isFinite(start)||!Number.isFinite(end)||start>end||start>=stat.size){res.writeHead(416,{'Content-Range':`bytes */${stat.size}`});return res.end()}res.writeHead(206,{'Content-Type':type,'Content-Length':end-start+1,'Content-Range':`bytes ${start}-${end}/${stat.size}`,'Accept-Ranges':'bytes','Cache-Control':'no-cache'});if(req.method==='HEAD')return res.end();return fs.createReadStream(file,{start,end}).pipe(res)}res.writeHead(200,{'Content-Type':type,'Content-Length':stat.size,'Accept-Ranges':'bytes','Cache-Control':'no-cache'});if(req.method==='HEAD')return res.end();fs.createReadStream(file).pipe(res);}
 
 const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http://${req.headers.host||'localhost'}`);try{if(url.pathname.startsWith('/api/'))await api(req,res,url);else serveStatic(req,res,url);}catch(error){console.error(error);if(!res.headersSent)json(res,error.message==='Request too large'?413:500,{error:error.message||'Server error'});}});
 server.listen(PORT,HOST,()=>console.log(`JZ Commerce running at http://${HOST}:${PORT}`));

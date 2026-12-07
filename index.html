@@ -4,20 +4,21 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="Johnson Zoglo — content creator, gamer, web developer and photographer." />
-  <meta name="theme-color" content="#090a0f" />
+  <meta name="theme-color" content="#f7f6f2" />
   <title>Johnson Zoglo — Creator, Gamer & Developer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Mono:wght@300;400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" /><link rel="stylesheet" href="social-icons.css" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1841852553167828" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="interface.css">
 </head>
-<body>
+<body class="public-page portfolio-page">
   <div class="grain" aria-hidden="true"></div>
   <header class="site-header">
     <a class="brand" href="#top"><span>JZ</span><i>STUDIO</i></a>
     <nav class="nav" aria-label="Main navigation">
-      <a href="#work">Work</a><a href="streams.html">Streams</a><a href="shop.html">Shop</a>
+      <a href="index.html" aria-current="page">Portfolio</a><a href="learn.html">Academy</a><a href="shop.html">Market</a><a href="streams.html">Streams</a>
     </nav>
     <a class="header-cta" href="#contact"><span></span> Let’s create</a>
   </header>
@@ -33,49 +34,136 @@
     <section class="hero">
       <div class="hero-grid" aria-hidden="true"></div>
       <div class="hero-copy reveal visible">
-        <p class="overline">Digital creator / Accra, Ghana</p>
-        <h1>I PLAY.<br />I <span>CREATE.</span><br />I BUILD.</h1>
+        <p class="overline">Digital creator based in Accra, Ghana</p>
+        <h1>Johnson<br /> <span>Zoglo.</span></h1>
         <p class="hero-intro">I’m Johnson — a content creator, gamer, photographer and web developer turning ideas into experiences people remember.</p>
-        <div class="hero-actions"><a class="btn btn-bright" href="#work">Explore my world ↘</a><a class="text-link" href="streams.html">Watch stream replays ↗</a></div>
+        <div class="hero-actions"><a class="btn btn-bright" href="#work">See my work ↘</a><a class="text-link" href="streams.html">Watch stream replays ↗</a></div>
       </div>
       <div class="hero-portrait reveal visible">
         <div class="portrait-frame"><img src="assets/johnson-zoglo-portrait.png" alt="Johnson Zoglo smiling in his creative studio" /></div>
-        <div class="status-card"><i></i><div><small>CURRENT STATUS</small><b>Creating something new</b></div></div>
-        <span class="hero-tag tag-one">WEB_DEV</span><span class="hero-tag tag-two">PHOTO_01</span>
+
       </div>
-      <div class="scroll-mark"><span>Scroll to explore</span><i>↓</i></div>
+
     </section>
 
-    <section class="ticker" aria-label="Creative disciplines"><div><span>CONTENT CREATION</span><i>✦</i><span>GAMING</span><i>✦</i><span>WEB DEVELOPMENT</span><i>✦</i><span>PHOTOGRAPHY</span><i>✦</i><span>CONTENT CREATION</span><i>✦</i><span>GAMING</span><i>✦</i><span>WEB DEVELOPMENT</span><i>✦</i><span>PHOTOGRAPHY</span><i>✦</i></div></section>
-
     <section id="about" class="disciplines shell">
-      <div class="section-top reveal"><p class="overline">01 / What I do</p><h2>Four worlds.<br /><span>One creator.</span></h2></div>
+      <div class="section-top reveal"><h2>What I do</h2></div>
       <div class="discipline-grid">
-        <article class="discipline reveal"><b>01</b><div class="discipline-icon">▶</div><h3>Content Creator</h3><p>Stories, videos and digital content designed to connect, entertain and build community.</p><span>Video · Social · Storytelling</span></article>
-        <article class="discipline reveal"><b>02</b><div class="discipline-icon controller">＋</div><h3>Gamer</h3><p>Gameplay, reviews and honest conversations about the games and gear worth your time.</p><span>Streaming · Reviews · Community</span></article>
-        <article class="discipline reveal"><b>03</b><div class="discipline-icon">&lt;/&gt;</div><h3>Web Developer</h3><p>Fast, responsive websites that make brands look sharp and work beautifully everywhere.</p><span>Design · Code · Launch</span></article>
-        <article class="discipline reveal"><b>04</b><div class="discipline-icon lens"></div><h3>Photographer</h3><p>Bold portraits, events and everyday moments captured with energy and intention.</p><span>Portrait · Events · Lifestyle</span></article>
+        <article class="discipline reveal" data-portfolio-card="content-creator">
+          <div class="discipline-icon" aria-hidden="true">▶</div>
+          <h3>Content Creator</h3>
+          <p>Stories and videos that entertain and build community.</p>
+          <span>Video · Social · Storytelling</span>
+          <button class="detail-trigger" type="button" aria-haspopup="dialog" aria-label="View details for Content Creator">View details <span aria-hidden="true">↗</span></button>
+          <template>
+            <p>I create videos and social content around gaming and everyday interests, from short clips built around one moment to longer stories that give it context.</p>
+            <a href="#contact" data-inquiry="Content project">Go to content inquiries ↓</a>
+          </template>
+        </article>
+        <article class="discipline reveal" data-portfolio-card="gamer">
+          <div class="discipline-icon controller" aria-hidden="true">＋</div>
+          <h3>Gamer</h3>
+          <p>Gameplay, reviews, and conversations about games and gear.</p>
+          <span>Streaming · Reviews · Community</span>
+          <button class="detail-trigger" type="button" aria-haspopup="dialog" aria-label="View details for Gamer">View details <span aria-hidden="true">↗</span></button>
+          <template>
+            <p>I share gameplay, reactions, and thoughts on games and gear. The Stream Vault is where you can catch published broadcasts after the live session.</p>
+            <a href="streams.html#replays">Browse stream replays ↗</a>
+          </template>
+        </article>
+        <article class="discipline reveal" data-portfolio-card="web-developer">
+          <div class="discipline-icon" aria-hidden="true">&lt;/&gt;</div>
+          <h3>Web Developer</h3>
+          <p>Fast, responsive websites for brands and communities.</p>
+          <span>Design · Code · Launch</span>
+          <button class="detail-trigger" type="button" aria-haspopup="dialog" aria-label="View details for Web Developer">View details <span aria-hidden="true">↗</span></button>
+          <template>
+            <p>I build websites with clear navigation and layouts that adapt to phones, tablets, and desktops. We can start with what visitors need to find or do on your site.</p>
+            <a href="#contact" data-inquiry="Website project">Go to website inquiries ↓</a>
+          </template>
+        </article>
+        <article class="discipline reveal" data-portfolio-card="photographer">
+          <div class="discipline-icon lens" aria-hidden="true"></div>
+          <h3>Photographer</h3>
+          <p>Portraits, events, and everyday moments with a bold point of view.</p>
+          <span>Portrait · Events · Lifestyle</span>
+          <button class="detail-trigger" type="button" aria-haspopup="dialog" aria-label="View details for Photographer">View details <span aria-hidden="true">↗</span></button>
+          <template>
+            <p>I photograph people, events, and everyday scenes. For portraits, we can plan the setting and mood around where the images will be used, from a personal profile to a brand campaign.</p>
+            <a href="#contact" data-inquiry="Photography shoot">Go to photography inquiries ↓</a>
+          </template>
+        </article>
       </div>
     </section>
 
     <section id="work" class="work shell">
-      <div class="section-top reveal"><p class="overline">02 / Selected work</p><h2>Made with<br /><span>purpose + play.</span></h2></div>
+      <div class="section-top reveal"><h2>Selected work</h2></div>
       <div class="work-grid">
-        <article class="work-card work-video reveal"><div class="work-visual"><span class="play-button">▶</span><b>01:24</b><div class="scanlines"></div></div><div class="work-info"><p>Content / Gaming</p><h3>The Next Level</h3><span>A high-energy gaming series for the community.</span></div></article>
-        <article class="work-card work-photo reveal"><div class="work-visual"><img src="assets/johnson-zoglo-portrait.png" alt="Professional portrait photography example" /><b>PORTRAIT / 01</b></div><div class="work-info"><p>Photography</p><h3>Focus & Ambition</h3><span>Professional portrait and personal brand campaign.</span></div></article>
-        <article class="work-card work-web reveal"><div class="work-visual"><div class="browser"><i></i><i></i><i></i><strong>STRONG<br />TOWER.</strong><span>Faith. Family. Future.</span></div></div><div class="work-info"><p>Web development</p><h3>Strong Tower</h3><span>A digital home for a church and school community.</span></div></article>
+        <article class="work-card work-video reveal" data-portfolio-card="the-next-level">
+          <div class="work-visual" aria-hidden="true"><div class="scanlines"></div></div>
+          <div class="work-info">
+            <p>Content / Gaming</p><h3>The Next Level</h3><span>A high-energy gaming series for the community.</span>
+            <button class="detail-trigger" type="button" aria-haspopup="dialog" aria-label="View details for The Next Level">View details <span aria-hidden="true">↗</span></button>
+          </div>
+          <template>
+            <p>A gaming series built around the energy of play and the reactions that make a session memorable. Browse the Stream Vault for Johnson’s published gameplay and broadcasts.</p>
+            <a href="streams.html#replays">Explore stream replays ↗</a>
+          </template>
+        </article>
+        <article class="work-card work-photo reveal" data-portfolio-card="focus-and-ambition">
+          <div class="work-visual"><img src="assets/johnson-zoglo-portrait.png" alt="Professional portrait photography example" loading="lazy" /></div>
+          <div class="work-info">
+            <p>Photography</p><h3>Focus &amp; Ambition</h3><span>Professional portrait and personal brand campaign.</span>
+            <button class="detail-trigger" type="button" aria-haspopup="dialog" aria-label="View details for Focus &amp; Ambition">View details <span aria-hidden="true">↗</span></button>
+          </div>
+          <template>
+            <p>This personal branding portrait uses a workspace setting, a relaxed pose, and a direct gaze to give the image a professional, approachable feel.</p>
+            <a href="assets/johnson-zoglo-portrait.png">View the full-size portrait ↗</a>
+          </template>
+        </article>
+        <article class="work-card work-web reveal" data-portfolio-card="strong-tower">
+          <div class="work-visual" aria-hidden="true"><div class="browser"><i></i><i></i><i></i><strong>STRONG<br />TOWER.</strong><span>Faith. Family. Future.</span></div></div>
+          <div class="work-info">
+            <p>Web development</p><h3>Strong Tower</h3><span>A digital home for a church and school community.</span>
+            <button class="detail-trigger" type="button" aria-haspopup="dialog" aria-label="View details for Strong Tower">View details <span aria-hidden="true">↗</span></button>
+          </div>
+          <template>
+            <p>Strong Tower brings a church and school community together under one visual identity. The design pairs bold typography with the message “Faith. Family. Future.”</p>
+            <a href="#contact" data-inquiry="A website like Strong Tower">Go to website inquiries ↓</a>
+          </template>
+        </article>
       </div>
     </section>
 
     <section class="shop-callout shell reveal">
       <div><p class="overline">JZ Market</p><h2>Good finds.<br /><span>One trusted place.</span></h2><p>Shop games, phones, laptops, cars, creator gadgets and more with personal support.</p><a class="btn btn-dark" href="shop.html">Explore the market ↗</a></div>
-      <div class="shop-art" aria-hidden="true"><div class="console-card">JZ<span>PLAY</span><i></i></div><div class="pad"><b>+</b><i></i><i></i></div><span class="orbit">NEW DROPS · CREATOR GEAR ·</span></div>
+      <div class="shop-art" aria-hidden="true"><div class="console-card">JZ<span>PLAY</span><i></i></div><div class="pad"><b>+</b><i></i><i></i></div></div>
     </section>
 
     <section id="contact" class="contact">
-      <div class="shell"><p class="overline">03 / Start a project</p><div class="contact-row"><h2>LET’S MAKE<br /><span>NOISE.</span></h2><a href="mailto:hello@johnsonzoglo.com" class="contact-orb">Tell me<br />your idea <b>↗</b></a></div><footer><p>© <span id="year">2026</span> Johnson Zoglo</p><div><a href="https://discord.com/" target="_blank" rel="noreferrer">Discord ↗</a><a href="https://www.facebook.com/" target="_blank" rel="noreferrer">Facebook ↗</a><a href="https://www.tiktok.com/" target="_blank" rel="noreferrer">TikTok ↗</a><a href="https://www.instagram.com/" target="_blank" rel="noreferrer">Instagram ↗</a></div><a href="#top">Back to top ↑</a></footer></div>
+      <div class="shell">
+        <div class="contact-row">
+          <h2 id="contactTitle" tabindex="-1">Have a project<br /><span>in mind?</span></h2>
+          <div class="contact-actions">
+            <p id="contactTopic" hidden></p>
+            <a href="mailto:hello@johnsonzoglo.com" class="contact-orb" id="contactEmail">Email Johnson <b aria-hidden="true">↗</b></a>
+            <span>hello@johnsonzoglo.com</span>
+          </div>
+        </div>
+        <footer><p>© <span id="year">2026</span> Johnson Zoglo</p><div><a href="https://discord.com/" target="_blank" rel="noreferrer">Discord ↗</a><a href="https://www.facebook.com/" target="_blank" rel="noreferrer">Facebook ↗</a><a href="https://www.tiktok.com/" target="_blank" rel="noreferrer">TikTok ↗</a><a href="https://www.instagram.com/" target="_blank" rel="noreferrer">Instagram ↗</a></div><a href="#top">Back to top ↑</a></footer>
+      </div>
     </section>
   </main>
+  <dialog class="portfolio-detail" id="portfolioDetail" aria-labelledby="detailTitle">
+    <div class="portfolio-detail-panel">
+      <form method="dialog"><button class="detail-close" type="submit" aria-label="Close details" autofocus>×</button></form>
+      <p class="overline" id="detailCategory"></p>
+      <h2 id="detailTitle"></h2>
+      <div id="detailMedia" class="portfolio-detail-media" hidden></div>
+      <div class="portfolio-detail-body" id="detailBody"></div>
+    </div>
+  </dialog>
+  <script src="portfolio-preview.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

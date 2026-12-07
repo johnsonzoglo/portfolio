@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Portfolio previews — JZ Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="operations.css">
+  <link rel="stylesheet" href="interface.css">
+  <link rel="stylesheet" href="portfolio-admin.css">
+</head>
+<body class="ops-page portfolio-admin-page">
+  <header>
+    <a class="brand" href="admin.html"><span>JZ</span><i>ADMIN</i></a>
+    <nav aria-label="Admin links"><a href="admin.html">Dashboard</a><a href="index.html#work">View portfolio ↗</a></nav>
+  </header>
+  <main>
+    <div class="ops-title"><h1>Portfolio previews</h1></div>
+    <p id="portfolioAdminStatus" role="status">Loading portfolio cards…</p>
+    <div class="portfolio-editor" id="portfolioEditor" hidden>
+      <aside class="media-editor-card">
+        <h2>Portfolio cards</h2>
+        <nav id="portfolioCardList" aria-label="Portfolio cards"></nav>
+      </aside>
+      <section class="media-editor-card">
+        <p class="overline" id="selectedSection"></p>
+        <h2 id="selectedCard"></h2>
+        <form id="portfolioMediaForm" aria-labelledby="selectedCard">
+          <fieldset id="portfolioMediaFields">
+            <legend>Images and video</legend>
+            <label>Image link <input name="image" type="text" maxlength="2000" placeholder="https://… or upload an image"></label>
+            <label class="media-upload">Upload image <input name="imageFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+            <label>Image description <input name="alt" type="text" maxlength="180" placeholder="Describe what the image shows"></label>
+            <label>Video link <input name="video" type="text" maxlength="2000" placeholder="https://… or upload a video"></label>
+            <label class="media-upload">Upload video <input name="videoFile" type="file" accept="video/mp4,video/webm"></label>
+            <small>Use a direct HTTPS media link or upload JPG, PNG, WebP, MP4, or WebM. Clear a link to remove it from the popup.</small>
+            <div class="media-editor-actions">
+              <button type="button" id="refreshPreview">Refresh preview</button>
+              <button class="media-save" type="submit">Save preview</button>
+            </div>
+          </fieldset>
+          <p id="portfolioSaveStatus" role="status"></p>
+        </form>
+      </section>
+      <aside class="media-editor-card media-preview-card" aria-labelledby="mediaPreviewTitle">
+        <h2 id="mediaPreviewTitle">Popup preview</h2>
+        <div id="portfolioLivePreview"></div>
+      </aside>
+    </div>
+  </main>
+  <script src="portfolio-preview.js"></script>
+  <script src="admin-session.js"></script>
+  <script src="portfolio-admin.js"></script>
+</body>
+</html>

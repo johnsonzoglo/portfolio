@@ -6,6 +6,6 @@
   "scripts": {
     "start": "node server.js",
     "seed:admin": "node scripts/seed-admin.js",
-    "check": "node --check server.js && node --check business.js && node --check scripts/seed-admin.js && node --check shop.js && node --check checkout.js && node --check admin.js"
+    "check": "node --check server.js && node --check business.js && node --check scripts/seed-admin.js && node --check shop.js && node --check checkout.js && node --check admin-session.js && node --check admin.js && node --check academy-store.js && node --check academy.js && node --check academy-admin.js && node --check portfolio-preview.js && node --check portfolio-admin.js"
   }
 }

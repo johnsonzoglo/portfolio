@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6f2">
+  <meta name="description" content="Practical starter lessons for creators, photographers, and web builders from JZ Academy.">
+  <title>JZ Academy — Learn with Johnson</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="interface.css">
+  <link rel="stylesheet" href="academy.css">
+</head>
+<body class="public-page academy-page" id="top">
+  <header class="site-header">
+    <a class="brand" href="index.html"><span>JZ</span><i>ACADEMY</i></a>
+    <nav class="nav" aria-label="Main navigation">
+      <a href="index.html">Portfolio</a><a href="learn.html" aria-current="page">Academy</a><a href="shop.html">Market</a><a href="streams.html">Streams</a>
+    </nav>
+    <a class="header-cta" href="#lessons">Browse lessons ↓</a>
+  </header>
+
+  <main>
+    <section class="academy-hero shell" aria-labelledby="academy-title">
+      <div>
+        <p class="overline">JZ Academy</p>
+        <h1 id="academy-title">Learn by <span>making.</span></h1>
+        <p>Build your first web page, take a better portrait, or turn an idea into a short video. Each starter lesson ends with something you can try today.</p>
+        <a class="btn btn-bright" href="#lessons">Find a lesson ↓</a>
+      </div>
+      <figure class="academy-portrait">
+        <img src="assets/johnson-zoglo-portrait.png" alt="Johnson Zoglo" width="480" height="420">
+        <figcaption>Learn with Johnson Zoglo</figcaption>
+      </figure>
+    </section>
+
+    <section class="academy-library shell" id="lessons" aria-labelledby="lesson-title">
+      <h2 id="lesson-title">Explore courses</h2>
+      <div class="academy-courses" id="academyCourses"></div>
+      <p id="academyStatus" role="status">Loading courses…</p>
+    </section>
+
+    <section class="academy-workspace shell" id="learningSpace" aria-labelledby="workspace-title" hidden>
+      <div class="academy-workspace-header">
+        <div><a href="#lessons">← All courses</a><h2 id="workspace-title" tabindex="-1"></h2></div>
+        <label>Course progress <progress id="courseProgress" value="0" max="1"></progress><span id="courseProgressText"></span></label>
+      </div>
+      <div class="academy-learning-layout">
+        <nav class="academy-curriculum" aria-label="Course lessons"><ol id="courseLessons"></ol></nav>
+        <article class="academy-lesson-panel">
+          <p class="overline" id="lessonPosition"></p>
+          <h3 id="currentLesson" tabindex="-1"></h3>
+          <div class="academy-reading" id="lessonContent"></div>
+          <div class="academy-lesson-actions">
+            <button class="academy-control" id="previousLesson" type="button">← Previous</button>
+            <button class="academy-control academy-primary" id="completeLesson" type="button" aria-pressed="false">Mark complete</button>
+            <button class="academy-control" id="nextLesson" type="button">Next →</button>
+          </div>
+          <label class="academy-notes">My lesson notes
+            <textarea id="lessonNotes" rows="4" placeholder="Record what you tried or what you want to revisit."></textarea>
+            <small>Notes and progress are saved in this browser.</small>
+          </label>
+        </article>
+      </div>
+    </section>
+
+    <template id="academyCard">
+      <a class="academy-course">
+        <span class="academy-course-icon" aria-hidden="true"></span>
+        <p class="overline"></p>
+        <h3></h3>
+        <p class="academy-course-description"></p>
+        <span class="academy-course-action"></span>
+      </a>
+    </template>
+
+  </main>
+
+  <footer class="shell academy-footer">
+    <p>© <span id="year">2026</span> Johnson Zoglo</p>
+    <div><a href="index.html">Portfolio ↗</a><a href="shop.html">JZ Market ↗</a></div>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+  <script src="script.js"></script>
+  <script src="academy.js"></script>
+</body>
+</html>

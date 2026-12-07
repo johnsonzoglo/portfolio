@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="Watch and manage stream replays from Johnson Zoglo." />
-  <meta name="theme-color" content="#090a0f" />
+  <meta name="theme-color" content="#f7f6f2" />
   <title>Stream Vault — Johnson Zoglo</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -12,12 +12,13 @@
   <link rel="stylesheet" href="styles.css" /><link rel="stylesheet" href="social-icons.css" />
   <link rel="stylesheet" href="streams.css" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1841852553167828" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="interface.css">
 </head>
-<body class="streams-page">
+<body class="public-page streams-page" id="top">
   <div class="grain" aria-hidden="true"></div>
   <header class="site-header streams-header">
     <a class="brand" href="index.html"><span>JZ</span><i>STREAM VAULT</i></a>
-    <nav class="nav"><a href="index.html">Portfolio</a><a href="#replays">Replays</a><a href="shop.html">Shop</a></nav>
+    <nav class="nav" aria-label="Main navigation"><a href="index.html">Portfolio</a><a href="learn.html">Academy</a><a href="shop.html">Market</a><a href="streams.html" aria-current="page">Streams</a></nav>
     <a class="upload-trigger" href="#replays">Browse replays</a>
   </header>
   <aside class="social-rail" aria-label="Social media links">
@@ -32,23 +33,23 @@
     <section class="streams-hero">
       <div class="stream-signal" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div class="streams-hero-copy reveal visible">
-        <p class="overline"><span class="live-dot"></span> Replay archive / Always online</p>
-        <h1>THE STREAM<br /><span>NEVER ENDS.</span></h1>
+        <p class="overline">Johnson Zoglo / Gaming</p>
+        <h1>Stream <span>Vault.</span></h1>
         <p>Missed it live? Catch the gameplay, reactions and best moments right here.</p>
         <div><a class="btn btn-bright" href="#replays">Watch replays ↓</a></div>
       </div>
-      <div class="stream-screen" aria-hidden="true"><div class="screen-top"><span>REC ●</span><b>JZ_LIVE_001</b></div><div class="screen-play">▶</div><div class="screen-chat"><i></i><i></i><i></i><i></i></div><small>00:42:16:08</small></div>
+      <div class="stream-screen" aria-hidden="true"><div class="screen-play">▶</div><div class="screen-chat"><i></i><i></i><i></i><i></i></div></div>
     </section>
 
     <section id="replays" class="replay-library shell">
-      <div class="library-head"><div><p class="overline">Saved broadcasts</p><h2>REPLAY VAULT</h2></div><div class="library-count"><span id="streamCount">0</span><small>streams saved</small></div></div>
+      <div class="library-head"><div><p class="overline">Saved broadcasts</p><h2>Stream replays</h2></div><div class="library-count"><span id="streamCount">0</span><small>streams saved</small></div></div>
       <div class="replay-grid" id="replayGrid"></div>
       <div class="empty-vault" id="emptyVault">
         <div class="empty-icon">▶</div><h3>The vault is quiet</h3><p>New stream replays are coming soon.</p>
       </div>
     </section>
 
-    <section class="stream-note"><div class="shell"><p class="overline">From live to replay</p><h2>THE BEST RUNS.<br /><span>READY AGAIN.</span></h2><p>Gameplay, reactions, and standout moments, selected from the archive and published here.</p><footer><p>© <span id="year">2026</span> Johnson Zoglo</p><div><a href="index.html">Portfolio ↗</a><a href="shop.html">Shop ↗</a></div><a href="#top">Back to top ↑</a></footer></div></section>
+    <section class="stream-note"><div class="shell"><footer><p>© <span id="year">2026</span> Johnson Zoglo</p><div><a href="index.html">Portfolio ↗</a><a href="shop.html">Shop ↗</a></div><a href="#top">Back to top ↑</a></footer></div></section>
   </main>
 
   <script src="script.js"></script><script src="streams.js"></script>

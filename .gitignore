@@ -1,4 +1,8 @@
 data/users.json
+data/users.json.*.tmp
+data/academy.json
+data/academy.json.*.tmp
+data/portfolio-media/
 assets/uploads/
 .env
 .env.*

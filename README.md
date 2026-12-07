@@ -4,7 +4,7 @@ A creator portfolio, local Stream Vault, and general marketplace for games, phon
 
 ## Run locally
 
-Node.js is required. From this folder, seed the owner password and start the server:
+Node.js is required. From this folder, seed the owner email and password, then start the server:
 
 ```powershell
 npm run seed:admin
@@ -19,11 +19,12 @@ Then open:
 - Owner dashboard: <http://localhost:8002/admin.html>
 - Business operations: <http://localhost:8002/operations.html>
 - Team access: <http://localhost:8002/team.html>
+- JZ Academy: <http://localhost:8002/learn.html>
 
 You can also use the launcher:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\server.ps1 -Port 8002 -AdminPassword 'choose-a-private-password'
+powershell -ExecutionPolicy Bypass -File .\server.ps1 -Port 8002
 ```
 
 The password prompt hides the value while you type. There is no default admin password.
@@ -31,12 +32,13 @@ The password prompt hides the value while you type. There is no default admin pa
 ## Deploy with Dokploy
 
 1. Create a Docker Compose service from this GitHub repository.
-2. Deploy using `docker-compose.yml`.
-3. Open the `portfolio` container terminal and run `npm run seed:admin`.
-4. Enter a password of at least 12 characters at the hidden prompt.
-5. In the Domains tab, add a domain for the `portfolio` service on port `8002`.
+2. In the service's environment settings, set `ADMIN_EMAIL` to the owner's email address and `ADMIN_PASSWORD` to a private password of 12 to 200 characters.
+3. Deploy using `docker-compose.yml`. The first startup creates the owner account and stores a salted password hash in the persistent data volume.
+4. Connect your domain to the `portfolio` service on port `8002`, then sign in at `/admin.html` with that email and password.
 
-The `portfolio_data_clean` and `portfolio_uploads_clean` named volumes preserve store data and uploaded product photos across redeployments. Run `npm run seed:admin` again whenever the owner password needs to be reset.
+The `portfolio_data_clean` and `portfolio_uploads_clean` named volumes preserve accounts, store data, and uploaded files across redeployments. Startup seeding applies only when there is no owner account. After successful setup, you can remove the password from the deployment environment and redeploy with the same volumes.
+
+For an existing deployment, run `npm run seed:admin` in an interactive terminal in the `portfolio` container to update the original owner's email and password. Clear any old `ADMIN_EMAIL` and `ADMIN_PASSWORD` values in that terminal to use the prompts. Restart the service after rotating credentials to end active admin sessions.
 
 ## Commerce features
 
@@ -49,6 +51,14 @@ The `portfolio_data_clean` and `portfolio_uploads_clean` named volumes preserve 
 - The operations center manages customers, delivery zones, tax, discounts, payments, refunds, reports, invoices, audit history, and backup/recovery.
 
 Online card payments, transactional email, delivery pricing, tax, customer accounts, and production database hosting still require external services and production configuration.
+
+## JZ Academy
+
+The Academy runs on the same site as the portfolio and Market. Start a course from `/learn.html`. Lesson progress and notes are saved in the browser. Owners and managers can publish courses or save them as drafts from **Academy courses** in the admin dashboard. The site includes three starter courses and stores course edits in `data/academy.json`.
+
+## Portfolio previews
+
+Owners and managers can change each card's popup media under **Portfolio previews** in the admin dashboard. Upload a JPG, PNG, or WebP image up to 5 MB or an MP4 or WebM video up to 100 MB. You can also use a direct HTTPS media link. Save the preview to publish the change. The data and upload volumes preserve these settings and files.
 
 ## Stream storage
 

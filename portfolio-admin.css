@@ -1,0 +1,74 @@
+.portfolio-editor:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(145px, .58fr) minmax(250px, 1.15fr) minmax(225px, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.portfolio-admin-page .ops-title h1 { font-size: clamp(32px, 6vw, 62px); overflow-wrap: anywhere; }
+.media-editor-card {
+  min-width: 0;
+  padding: clamp(15px, 2.5vw, 24px);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: white;
+  box-shadow: var(--ui-shadow);
+}
+.media-editor-card h2 { margin: 0 0 14px; font-size: clamp(18px, 2vw, 24px); letter-spacing: -.04em; }
+.media-editor-card > .overline { color: var(--ui-purple); margin-bottom: 6px; }
+#portfolioCardList { display: grid; gap: 14px; }
+#portfolioCardList h3 { margin: 0 0 5px; color: var(--ui-quiet); font: 500 10px var(--mono); text-transform: uppercase; }
+#portfolioCardList button {
+  display: block;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ui-ink);
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+#portfolioCardList button:is(:hover, [aria-pressed="true"]) { background: var(--ui-lavender); color: var(--ui-purple); }
+#portfolioMediaFields { min-width: 0; margin: 0; padding: 0; border: 0; }
+#portfolioMediaFields legend { padding: 0; margin-bottom: 12px; color: var(--ui-quiet); font-size: 13px; }
+#portfolioMediaFields label { display: grid; gap: 5px; margin-bottom: 12px; font-size: 13px; font-weight: 800; }
+#portfolioMediaFields input {
+  min-width: 0;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 8px;
+  background: #faf9fd;
+  color: var(--ui-ink);
+  font: 500 13px var(--sans);
+}
+#portfolioMediaFields .media-upload input { background: #f2edf9; }
+#portfolioMediaFields small { display: block; color: var(--ui-quiet); line-height: 1.5; }
+.media-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.media-editor-actions button {
+  padding: 10px 13px;
+  border: 1px solid var(--ui-border);
+  border-radius: 9px;
+  color: var(--ui-purple);
+  background: #f7f2ff;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+}
+.media-editor-actions .media-save { border-color: var(--ui-purple); background: var(--ui-purple); color: white; }
+.media-editor-actions .media-save:hover { background: #543e82; }
+.media-editor-actions button:disabled { opacity: .55; cursor: default; }
+#portfolioSaveStatus { margin: 12px 0 0; color: var(--ui-purple); font-size: 13px; font-weight: 700; line-height: 1.45; }
+.media-preview-card { position: sticky; top: 18px; }
+
+@media (max-width: 950px) {
+  .portfolio-editor:not([hidden]) { grid-template-columns: minmax(155px, .57fr) minmax(0, 1fr); }
+  .media-preview-card { position: static; grid-column: 2; }
+}
+@media (max-width: 640px) {
+  .portfolio-editor:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .media-preview-card { grid-column: auto; }
+  #portfolioCardList { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
