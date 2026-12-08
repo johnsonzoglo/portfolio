@@ -1,4 +1,138 @@
-const token=sessionStorage.getItem(adminSession.key);if(!token)adminSession.signIn();const esc=v=>{const e=document.createElement('span');e.textContent=v;return e.innerHTML},money=v=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(v);async function api(url,options={}){const r=await fetch(url,{...options,headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`,...options.headers}}),d=await r.json();if(r.status===401&&token)adminSession.signIn({expired:true});if(!r.ok)throw new Error(d.error);return d}let report,customers,orders,settings,discounts,audit;
-async function load(){[report,customers,orders,settings,discounts,audit]=await Promise.all([api('/api/admin/reports'),api('/api/admin/customers'),api('/api/admin/orders'),api('/api/admin/settings'),api('/api/admin/discounts'),api('/api/admin/audit')]);render()}
-function render(){document.querySelector('#metrics').innerHTML=[['Revenue',money(report.revenue)],['Open orders',report.open],['Customers',report.customers],['Average order',money(report.average)],['Paid',money(report.paid)]].map(x=>`<div class="metric"><b>${x[1]}</b><small>${x[0]}</small></div>`).join('');document.querySelector('#lowStockList').innerHTML=report.lowStock.length?report.lowStock.map(p=>`<div class="list-row"><strong>${esc(p.name)}</strong><span>${esc(p.category)}</span><span>${p.stock} left</span><span>${money(p.price)}</span><a href="admin.html">Update</a></div>`).join(''):'<p>No low-stock products.</p>';const max=Math.max(1,...Object.values(report.byCategory));document.querySelector('#categoryReport').innerHTML=Object.entries(report.byCategory).map(([name,value])=>`<div class="bar-row"><span>${esc(name)}</span><div class="bar"><i style="width:${value/max*100}%"></i></div><b>${money(value)}</b></div>`).join('')||'<p>No sales data yet.</p>';document.querySelector('#customerList').innerHTML=customers.map(c=>`<div class="list-row"><div><strong>${esc(c.name)}</strong><br><small>${esc(c.email)}</small></div><span>${esc(c.phone)}</span><span>${c.orders} orders</span><b>${money(c.spent)}</b><small>${new Date(c.lastOrder).toLocaleDateString()}</small></div>`).join('')||'<p>No customers yet.</p>';document.querySelector('#paymentList').innerHTML=orders.map(o=>`<div class="list-row"><div><strong>${esc(o.number)}</strong><br><small>${esc(o.customer.name)}</small></div><span>${money(o.total)}</span><span>${o.paymentMethod}</span><select data-payment="${o.id}">${['pending','paid','refunded'].map(s=>`<option ${s===o.paymentStatus?'selected':''}>${s}</option>`).join('')}</select><a href="invoice.html?id=${o.id}" target="_blank">Invoice</a></div>`).join('')||'<p>No payments yet.</p>';document.querySelector('#discountList').innerHTML=discounts.map(d=>`<div class="list-row"><strong>${esc(d.code)}</strong><span>${d.type}</span><span>${d.value}${d.type==='percent'?'%':''}</span><small>${d.expiresAt||'No expiry'}</small><button data-delete-discount="${d.id}">Delete</button></div>`).join('')||'<p>No discount codes.</p>';const f=document.querySelector('#settingsForm');for(const key of ['currency','lowStockThreshold','taxRate','contactEmail','contactPhone','bankInstructions'])f.elements[key].value=settings[key]??'';f.elements.deliveryZones.value=settings.deliveryZones.map(z=>`${z.id} | ${z.name} | ${z.fee}`).join('\n');document.querySelector('#auditList').innerHTML=audit.map(a=>`<div class="list-row"><strong>${esc(a.action)}</strong><span>${esc(a.user)}</span><span>${esc(a.detail)}</span><small>${new Date(a.at).toLocaleString()}</small><span></span></div>`).join('')||'<p>No activity recorded yet.</p>'}
-document.querySelectorAll('.ops-tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.ops-tabs button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.ops-panel').forEach(p=>p.classList.toggle('active',p.id===b.dataset.panel))}));document.querySelector('#paymentList').addEventListener('change',async e=>{if(e.target.dataset.payment){await api(`/api/admin/orders/${e.target.dataset.payment}`,{method:'PATCH',body:JSON.stringify({paymentStatus:e.target.value})});await load()}});document.querySelector('#discountForm').addEventListener('submit',async e=>{e.preventDefault();const d=new FormData(e.target);await api('/api/admin/discounts',{method:'POST',body:JSON.stringify(Object.fromEntries(d))});e.target.reset();await load()});document.querySelector('#discountList').addEventListener('click',async e=>{if(e.target.dataset.deleteDiscount){await api(`/api/admin/discounts/${e.target.dataset.deleteDiscount}`,{method:'DELETE'});await load()}});document.querySelector('#settingsForm').addEventListener('submit',async e=>{e.preventDefault();const d=new FormData(e.target),zones=d.get('deliveryZones').split('\n').map(line=>{const[id,name,fee]=line.split('|').map(x=>x.trim());return{id,name,fee:Number(fee)}}).filter(z=>z.id&&z.name);await api('/api/admin/settings',{method:'PUT',body:JSON.stringify({...Object.fromEntries(d),deliveryZones:zones})});document.querySelector('#settingsMessage').textContent='Settings saved.';await load()});document.querySelector('#downloadBackup').addEventListener('click',async()=>{const data=await api('/api/admin/backup'),blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`jz-market-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();URL.revokeObjectURL(a.href)});document.querySelector('#restoreFile').addEventListener('change',async e=>{if(!e.target.files[0]||!confirm('Replace current products, orders, discounts, and settings with this backup?'))return;try{const data=JSON.parse(await e.target.files[0].text());await api('/api/admin/restore',{method:'POST',body:JSON.stringify(data)});document.querySelector('#backupMessage').textContent='Backup restored successfully.';await load()}catch(error){document.querySelector('#backupMessage').textContent=error.message}});load().catch(error=>alert(error.message));
+export default async function mountOperations(root, request) {
+  const select = selector => root.querySelector(selector);
+  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+  const message = select('#operationsMessage');
+  const settingsForm = select('#settingsForm');
+  const backupMessage = select('#backupMessage');
+  const statusOptions = ['pending', 'paid', 'refunded'];
+
+  function escape(value) {
+    return String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+  }
+
+  async function load() {
+    const [report, customers, orders, settings, discounts, audit] = await Promise.all(
+      ['reports', 'customers', 'orders', 'settings', 'discounts', 'audit'].map(section => request('/api/admin/' + section))
+    );
+    const metrics = [
+      ['Revenue', money.format(report.revenue)], ['Open orders', report.open],
+      ['Customers', report.customers], ['Average order', money.format(report.average)], ['Paid', money.format(report.paid)]
+    ];
+    select('#metrics').innerHTML = metrics.map(([label, value]) =>
+      `<div class="metric"><b>${escape(value)}</b><small>${label}</small></div>`
+    ).join('');
+    select('#lowStockList').innerHTML = report.lowStock.map(product =>
+      `<div class="list-row"><strong>${escape(product.name)}</strong><span>${escape(product.category)}</span><span>${escape(product.stock)} left</span><span>${money.format(product.price)}</span><a href="#products">Update</a></div>`
+    ).join('') || '<p>No low-stock products.</p>';
+    const highestCategory = Math.max(1, ...Object.values(report.byCategory));
+    select('#categoryReport').innerHTML = Object.entries(report.byCategory).map(([name, value]) =>
+      `<div class="bar-row"><span>${escape(name)}</span><div class="bar"><i style="width:${Number(value) / highestCategory * 100}%"></i></div><b>${money.format(value)}</b></div>`
+    ).join('') || '<p>No sales data yet.</p>';
+    select('#customerList').innerHTML = customers.map(customer =>
+      `<div class="list-row"><div><strong>${escape(customer.name)}</strong><br><small>${escape(customer.email)}</small></div><span>${escape(customer.phone)}</span><span>${escape(customer.orders)} orders</span><b>${money.format(customer.spent)}</b><small>${new Date(customer.lastOrder).toLocaleDateString()}</small></div>`
+    ).join('') || '<p>No customers yet.</p>';
+    select('#paymentList').innerHTML = orders.map(order => {
+      const options = statusOptions.map(status => `<option ${status === order.paymentStatus ? 'selected' : ''}>${status}</option>`).join('');
+      return `<div class="list-row"><div><strong>${escape(order.number)}</strong><br><small>${escape(order.customer.name)}</small></div><span>${money.format(order.total)}</span><span>${escape(order.paymentMethod)}</span><select data-payment="${escape(order.id)}" aria-label="Payment status for ${escape(order.number)}">${options}</select><a href="invoice.html?id=${encodeURIComponent(order.id)}" target="_blank" rel="noopener">Invoice ↗</a></div>`;
+    }).join('') || '<p>No payments yet.</p>';
+    select('#discountList').innerHTML = discounts.map(discount =>
+      `<div class="list-row"><strong>${escape(discount.code)}</strong><span>${escape(discount.type)}</span><span>${escape(discount.value)}${discount.type === 'percent' ? '%' : ''}</span><small>${escape(discount.expiresAt || 'No expiry')}</small><button type="button" data-delete-discount="${escape(discount.id)}">Delete</button></div>`
+    ).join('') || '<p>No discount codes.</p>';
+    for (const key of ['currency', 'lowStockThreshold', 'taxRate', 'contactEmail', 'contactPhone', 'bankInstructions']) {
+      settingsForm.elements[key].value = settings[key] ?? '';
+    }
+    settingsForm.elements.deliveryZones.value = settings.deliveryZones.map(zone => `${zone.id} | ${zone.name} | ${zone.fee}`).join('\n');
+    select('#auditList').innerHTML = audit.map(entry =>
+      `<div class="list-row"><strong>${escape(entry.action)}</strong><span>${escape(entry.user)}</span><span>${escape(entry.detail)}</span><small>${new Date(entry.at).toLocaleString()}</small></div>`
+    ).join('') || '<p>No activity recorded yet.</p>';
+  }
+
+  async function run(action, status = message, success = '') {
+    status.textContent = '';
+    try {
+      await action();
+      status.textContent = success;
+    } catch (error) {
+      status.textContent = error.message;
+    }
+  }
+
+  const tabs = [...root.querySelectorAll('.ops-tabs button')];
+  const sections = root.querySelectorAll('.ops-panel');
+  for (const tab of tabs) {
+    tab.setAttribute('aria-pressed', String(tab.classList.contains('active')));
+    tab.addEventListener('click', () => {
+      for (const item of tabs) {
+        item.classList.toggle('active', item === tab);
+        item.setAttribute('aria-pressed', String(item === tab));
+      }
+      for (const section of sections) section.classList.toggle('active', section.id === tab.dataset.panel);
+    });
+  }
+
+  select('#paymentList').addEventListener('change', event => {
+    const { payment } = event.target.dataset;
+    if (payment) run(async () => {
+      await request('/api/admin/orders/' + encodeURIComponent(payment), {
+        method: 'PATCH', body: JSON.stringify({ paymentStatus: event.target.value })
+      });
+      await load();
+    }, message, 'Payment status updated.');
+  });
+
+  select('#discountForm').addEventListener('submit', event => {
+    event.preventDefault();
+    run(async () => {
+      const data = Object.fromEntries(new FormData(event.target));
+      await request('/api/admin/discounts', { method: 'POST', body: JSON.stringify(data) });
+      event.target.reset();
+      await load();
+    }, message, 'Discount added.');
+  });
+
+  select('#discountList').addEventListener('click', event => {
+    const id = event.target.closest('[data-delete-discount]')?.dataset.deleteDiscount;
+    if (id) run(async () => {
+      await request('/api/admin/discounts/' + encodeURIComponent(id), { method: 'DELETE' });
+      await load();
+    }, message, 'Discount deleted.');
+  });
+
+  settingsForm.addEventListener('submit', event => {
+    event.preventDefault();
+    run(async () => {
+      const data = Object.fromEntries(new FormData(settingsForm));
+      data.deliveryZones = data.deliveryZones.split('\n').map(line => {
+        const [id, name, fee] = line.split('|').map(part => part.trim());
+        return { id, name, fee: Number(fee) };
+      }).filter(zone => zone.id && zone.name);
+      await request('/api/admin/settings', { method: 'PUT', body: JSON.stringify(data) });
+      await load();
+    }, select('#settingsMessage'), 'Settings saved.');
+  });
+
+  select('#downloadBackup').addEventListener('click', () => run(async () => {
+    const data = await request('/api/admin/backup');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    link.download = `jz-market-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }, backupMessage, 'Backup downloaded.'));
+
+  select('#restoreFile').addEventListener('change', event => {
+    const input = event.target;
+    const file = input.files[0];
+    input.value = '';
+    if (file && confirm('Replace current products, orders, discounts, and settings with this backup?')) {
+      run(async () => {
+        const data = JSON.parse(await file.text());
+        await request('/api/admin/restore', { method: 'POST', body: JSON.stringify(data) });
+        await load();
+      }, backupMessage, 'Backup restored.');
+    }
+  });
+
+  await load();
+}

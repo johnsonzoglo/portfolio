@@ -27,7 +27,7 @@
       <div>
         <p class="overline">JZ Academy</p>
         <h1 id="academy-title">Learn by <span>making.</span></h1>
-        <p>Build your first web page, take a better portrait, or turn an idea into a short video. Each starter lesson ends with something you can try today.</p>
+        <p>Watch practical video lessons on web design, photography, and content creation. Start with a free lesson and choose which paid lessons to unlock.</p>
         <a class="btn btn-bright" href="#lessons">Find a lesson ↓</a>
       </div>
       <figure class="academy-portrait">
@@ -52,13 +52,24 @@
         <article class="academy-lesson-panel">
           <p class="overline" id="lessonPosition"></p>
           <h3 id="currentLesson" tabindex="-1"></h3>
+          <div class="academy-player" id="academyPlayer" hidden></div>
+          <section class="academy-access-panel" id="academyAccess" aria-labelledby="academyAccessTitle" hidden>
+            <h4 id="academyAccessTitle">Unlock this lesson</h4>
+            <p id="academyPrice"></p>
+            <a id="academyPurchase" class="academy-control" href="mailto:hello@johnsonzoglo.com">Request purchase details ↗</a>
+            <form id="academyUnlockForm">
+              <label>Lesson access code <input name="code" required autocomplete="off" maxlength="100" placeholder="Enter the code you received"></label>
+              <button class="academy-control academy-primary" type="submit">Unlock video</button>
+            </form>
+            <p id="academyAccessStatus" role="status"></p>
+          </section>
           <div class="academy-reading" id="lessonContent"></div>
           <div class="academy-lesson-actions">
             <button class="academy-control" id="previousLesson" type="button">← Previous</button>
             <button class="academy-control academy-primary" id="completeLesson" type="button" aria-pressed="false">Mark complete</button>
             <button class="academy-control" id="nextLesson" type="button">Next →</button>
           </div>
-          <label class="academy-notes">My lesson notes
+          <label class="academy-notes" id="academyNotes">My lesson notes
             <textarea id="lessonNotes" rows="4" placeholder="Record what you tried or what you want to revisit."></textarea>
             <small>Notes and progress are saved in this browser.</small>
           </label>

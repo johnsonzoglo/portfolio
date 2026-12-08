@@ -11,6 +11,13 @@ const ORDERS_FILE = path.join(DATA, 'orders.json');
 const USERS_FILE = path.join(DATA, 'users.json');
 const STREAMS_FILE = path.join(DATA, 'streams.json');
 const PORTFOLIO_MEDIA = path.join(DATA, 'portfolio-media');
+const ACADEMY_VIDEOS = path.join(DATA, 'academy-videos');
+const ADMIN_SECTION_REDIRECTS = new Map([
+  ['/portfolio-admin.html', 'portfolio'],
+  ['/academy-admin.html', 'academy'],
+  ['/operations.html', 'operations'],
+  ['/team.html', 'team']
+]);
 const PORTFOLIO_CARDS = [
   { id: 'content-creator', title: 'Content Creator', section: 'What I do' },
   { id: 'gamer', title: 'Gamer', section: 'What I do' },
@@ -32,11 +39,13 @@ const PORT = Number(process.env.PORT || 8002);
 const HOST = process.env.HOST || '0.0.0.0';
 const sessions = new Map();
 const loginAttempts = new Map();
+const lessonGrants = new Map();
 let writeQueue = Promise.resolve();
 
 fs.mkdirSync(DATA, { recursive: true });
 fs.mkdirSync(UPLOADS, { recursive: true });
 fs.mkdirSync(PORTFOLIO_MEDIA, { recursive: true });
+fs.mkdirSync(ACADEMY_VIDEOS, { recursive: true });
 const business = require('./business')(ROOT);
 const academy = require('./academy-store')(path.join(DATA, 'academy.json'));
 const verifyPassword=(password,stored)=>{try{const[salt,hash]=stored.split(':'),actual=crypto.scryptSync(password,salt,64),expected=Buffer.from(hash,'hex');return actual.length===expected.length&&crypto.timingSafeEqual(actual,expected)}catch{return false}};
@@ -109,6 +118,33 @@ async function writeUpload(req, destination, limit) {
   }
 }
 
+function academyCourseView(course, admin = false) {
+  return {
+    ...course,
+    lessons: course.lessons.map(({ accessHashes, video, content, ...lesson }) => {
+      const access = lesson.access === 'paid' ? 'paid' : 'free';
+      if (admin) return { ...lesson, access, video, content };
+      return {
+        ...lesson,
+        access,
+        hasVideo: Boolean(video),
+        ...(access === 'free' ? { content } : {})
+      };
+    })
+  };
+}
+
+async function academyLesson(courseId, lessonId) {
+  const course = (await academy.list()).find(item => item.id === courseId && item.published);
+  return course?.lessons.find(lesson => lesson.id === lessonId);
+}
+
+function academyVideoPath(name) {
+  if (!/^[a-z0-9-]+\.(mp4|webm)$/i.test(name || '')) return '';
+  const upload = path.join(ACADEMY_VIDEOS, name);
+  return fs.existsSync(upload) ? upload : path.join(ROOT, 'academy-videos', name);
+}
+
 async function api(req,res,url) {
   if (req.method==='POST' && url.pathname==='/api/admin/login') {
     const ip = req.socket.remoteAddress || 'local';
@@ -148,7 +184,36 @@ async function api(req,res,url) {
   }
   if (req.method === 'GET' && url.pathname === '/api/academy/courses') {
     const courses = await academy.list();
-    return json(res, 200, courses.filter(course => course.published));
+    return json(res, 200, courses.filter(course => course.published).map(course => academyCourseView(course)));
+  }
+  const lessonRoute = url.pathname.match(/^\/api\/academy\/courses\/([\w-]+)\/lessons\/([\w-]+)\/(unlock|video)$/);
+  if (lessonRoute) {
+    const [, courseId, lessonId, action] = lessonRoute;
+    const lesson = await academyLesson(courseId, lessonId);
+    if (!lesson) return json(res, 404, { error: 'Lesson not found.' });
+    if (action === 'unlock' && req.method === 'POST' && lesson.access === 'paid') {
+      const { code } = await body(req, 10000);
+      const hash = crypto.createHash('sha256').update(clean(code, 100)).digest('hex');
+      if (!lesson.accessHashes?.includes(hash)) return json(res, 403, { error: 'That access code is invalid.' });
+      const now = Date.now();
+      for (const [key, grant] of lessonGrants) {
+        if (grant.expires <= now) lessonGrants.delete(key);
+      }
+      if (lessonGrants.size >= 5000) lessonGrants.delete(lessonGrants.keys().next().value);
+      const token = crypto.randomBytes(24).toString('base64url');
+      lessonGrants.set(token, { courseId, lessonId, hash, expires: now + 8 * 60 * 60 * 1000 });
+      return json(res, 200, { token, content: lesson.content });
+    }
+    if (action === 'video' && ['GET', 'HEAD'].includes(req.method)) {
+      if (lesson.access === 'paid') {
+        const grant = lessonGrants.get(url.searchParams.get('access'));
+        if (!grant || grant.courseId !== courseId || grant.lessonId !== lessonId || grant.expires <= Date.now()
+          || !lesson.accessHashes?.includes(grant.hash)) return json(res, 403, { error: 'This video requires a lesson access code.' });
+      }
+      const file = academyVideoPath(lesson.video);
+      if (!file || !fs.existsSync(file)) return json(res, 404, { error: 'No video is available for this lesson.' });
+      return serveFile(req, res, file, 'private, no-store');
+    }
   }
   if (req.method === 'GET' && url.pathname === '/api/portfolio/media') return json(res, 200, listPortfolioMedia());
   if (req.method==='POST' && url.pathname==='/api/orders') {
@@ -198,13 +263,32 @@ async function api(req,res,url) {
   if (url.pathname.startsWith('/api/admin/academy/')) {
     if (!['owner', 'manager'].includes(session.user.role)) return json(res, 403, { error: 'Academy editing requires owner or manager access.' });
     const collection = url.pathname === '/api/admin/academy/courses';
-    if (collection && req.method === 'GET') return json(res, 200, await academy.list());
+    if (collection && req.method === 'GET') return json(res, 200, (await academy.list()).map(course => academyCourseView(course, true)));
+    if (req.method === 'POST' && url.pathname === '/api/admin/academy/videos') {
+      const type = String(req.headers['content-type'] || '').split(';')[0].trim();
+      const extension = type === 'video/mp4' ? 'mp4' : type === 'video/webm' ? 'webm' : '';
+      if (!extension) return json(res, 415, { error: 'Choose an MP4 or WebM lesson video.' });
+      const name = `lesson-${crypto.randomUUID()}.${extension}`;
+      const size = await writeUpload(req, path.join(ACADEMY_VIDEOS, name), 100_000_000);
+      if (size === null) return json(res, 413, { error: 'Lesson videos must be at most 100 MB.' });
+      if (!size) return json(res, 400, { error: 'The selected video is empty.' });
+      return json(res, 201, { video: name });
+    }
+    const codeRoute = url.pathname.match(/^\/api\/admin\/academy\/courses\/([\w-]+)\/lessons\/([\w-]+)\/access-code$/);
+    if (req.method === 'POST' && codeRoute) {
+      const issued = await academy.issueCode(codeRoute[1], codeRoute[2]);
+      return issued ? json(res, 201, issued) : json(res, 404, { error: 'Save the lesson as paid before creating an access code.' });
+    }
     const courseId = url.pathname.match(/^\/api\/admin\/academy\/courses\/([\w-]+)$/)?.[1];
     if ((collection && req.method === 'POST') || (courseId && req.method === 'PUT')) {
       try {
-        const course = await academy.save(await body(req, 1_500_000), courseId);
+        const input = await body(req, 1_500_000);
+        if (Array.isArray(input?.lessons) && input.lessons.some(lesson => lesson?.video && !fs.existsSync(academyVideoPath(lesson.video)))) {
+          return json(res, 400, { error: 'One of the lesson videos could not be found. Upload it again before saving.' });
+        }
+        const course = await academy.save(input, courseId);
         if (!course) return json(res, 404, { error: 'Course not found.' });
-        return json(res, courseId ? 200 : 201, course);
+        return json(res, courseId ? 200 : 201, academyCourseView(course, true));
       } catch (error) {
         if (error.code) throw error;
         return json(res, 400, { error: error.message });
@@ -265,7 +349,9 @@ function isPublicFile(file) {
     && !['server.js', 'business.js', 'owner-account.js', 'academy-store.js'].includes(relative);
 }
 
-function serveStatic(req,res,url){res.setHeader('X-Content-Type-Options','nosniff');let relative=decodeURIComponent(url.pathname);if(relative==='/')relative='/index.html';const file=path.resolve(ROOT,`.${relative}`);if(!isPublicFile(file)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404,{'Content-Type':'text/plain'});return res.end('404 - File not found');}const stat=fs.statSync(file),type=mime[path.extname(file).toLowerCase()]||'application/octet-stream',range=req.headers.range;if(range){const match=range.match(/^bytes=(\d*)-(\d*)$/);if(!match||(!match[1]&&!match[2])){res.writeHead(416,{'Content-Range':`bytes */${stat.size}`});return res.end()}const suffix=!match[1]&&match[2]?Number(match[2]):0,start=suffix?Math.max(0,stat.size-suffix):Number(match[1]),end=suffix?stat.size-1:(match[2]?Math.min(Number(match[2]),stat.size-1):stat.size-1);if(!Number.isFinite(start)||!Number.isFinite(end)||start>end||start>=stat.size){res.writeHead(416,{'Content-Range':`bytes */${stat.size}`});return res.end()}res.writeHead(206,{'Content-Type':type,'Content-Length':end-start+1,'Content-Range':`bytes ${start}-${end}/${stat.size}`,'Accept-Ranges':'bytes','Cache-Control':'no-cache'});if(req.method==='HEAD')return res.end();return fs.createReadStream(file,{start,end}).pipe(res)}res.writeHead(200,{'Content-Type':type,'Content-Length':stat.size,'Accept-Ranges':'bytes','Cache-Control':'no-cache'});if(req.method==='HEAD')return res.end();fs.createReadStream(file).pipe(res);}
+function serveStatic(req,res,url){res.setHeader('X-Content-Type-Options','nosniff');let relative=decodeURIComponent(url.pathname);const adminSection=ADMIN_SECTION_REDIRECTS.get(relative);if(adminSection){res.writeHead(302,{Location:'/admin.html#'+adminSection,'Cache-Control':'no-store'});return res.end();}if(relative==='/')relative='/index.html';const file=path.resolve(ROOT,`.${relative}`);if(!isPublicFile(file)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404,{'Content-Type':'text/plain'});return res.end('404 - File not found');}return serveFile(req,res,file);}
+
+function serveFile(req,res,file,cacheControl='no-cache'){res.setHeader('X-Content-Type-Options','nosniff');const stat=fs.statSync(file),type=mime[path.extname(file).toLowerCase()]||'application/octet-stream',range=req.headers.range;if(range){const match=range.match(/^bytes=(\d*)-(\d*)$/);if(!match||(!match[1]&&!match[2])){res.writeHead(416,{'Content-Range':`bytes */${stat.size}`});return res.end()}const suffix=!match[1]&&match[2]?Number(match[2]):0,start=suffix?Math.max(0,stat.size-suffix):Number(match[1]),end=suffix?stat.size-1:(match[2]?Math.min(Number(match[2]),stat.size-1):stat.size-1);if(!Number.isFinite(start)||!Number.isFinite(end)||start>end||start>=stat.size){res.writeHead(416,{'Content-Range':`bytes */${stat.size}`});return res.end()}res.writeHead(206,{'Content-Type':type,'Content-Length':end-start+1,'Content-Range':`bytes ${start}-${end}/${stat.size}`,'Accept-Ranges':'bytes','Cache-Control':cacheControl});if(req.method==='HEAD')return res.end();return fs.createReadStream(file,{start,end}).pipe(res)}res.writeHead(200,{'Content-Type':type,'Content-Length':stat.size,'Accept-Ranges':'bytes','Cache-Control':cacheControl});if(req.method==='HEAD')return res.end();fs.createReadStream(file).pipe(res);}
 
 const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http://${req.headers.host||'localhost'}`);try{if(url.pathname.startsWith('/api/'))await api(req,res,url);else serveStatic(req,res,url);}catch(error){console.error(error);if(!res.headersSent)json(res,error.message==='Request too large'?413:500,{error:error.message||'Server error'});}});
 server.listen(PORT,HOST,()=>console.log(`JZ Commerce running at http://${HOST}:${PORT}`));

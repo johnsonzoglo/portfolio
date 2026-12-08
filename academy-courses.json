@@ -1,83 +1,110 @@
 [
-    {
-        "id":  "first-web-page",
-        "title":  "Build your first web page",
-        "topic":  "Web development",
-        "description":  "Build a small homepage with a clear purpose, then test it on a phone and with a keyboard.",
-        "published":  true,
-        "lessons":  [
-                        {
-                            "id":  "first-web-page-1",
-                            "title":  "Choose a purpose",
-                            "content":  "Write one sentence that explains what someone can do on your page. Turn it into a short main heading, then add two sentences introducing yourself.",
-                            "duration":  "5 min"
-                        },
-                        {
-                            "id":  "first-web-page-2",
-                            "title":  "Create the page",
-                            "content":  "Create index.html in a text editor. Add a title, a main heading, a paragraph, and a link. Save and open the file in your browser. Try a link to a second HTML file in the same folder.",
-                            "duration":  "5 min"
-                        },
-                        {
-                            "id":  "first-web-page-3",
-                            "title":  "Test with real inputs",
-                            "content":  "Narrow the browser. Confirm the link stays visible and the text still reads easily. Then press Tab to reach the link and Enter to follow it. Revise anything that takes more than one attempt.",
-                            "duration":  "5 min"
-                        }
-                    ]
-    },
-    {
-        "id":  "window-portrait",
-        "title":  "Take a portrait by a window",
-        "topic":  "Photography",
-        "description":  "Practice shaping soft daylight with the angle and distance of your subject.",
-        "published":  true,
-        "lessons":  [
-                        {
-                            "id":  "window-portrait-1",
-                            "title":  "Find soft light",
-                            "content":  "Choose a bright window with indirect light, switch off overhead lights, and place your subject just beside the window. Look for clear catchlights in the eyes.",
-                            "duration":  "5 min"
-                        },
-                        {
-                            "id":  "window-portrait-2",
-                            "title":  "Compare two angles",
-                            "content":  "Take one frame with the subject turned toward the window and one turned away. Keep your framing similar. Compare the shadows and choose the mood you prefer.",
-                            "duration":  "5 min"
-                        },
-                        {
-                            "id":  "window-portrait-3",
-                            "title":  "Change the distance",
-                            "content":  "Move the subject one step back from the window and take another frame. Compare it with your favorite photo and note what changed in the contrast.",
-                            "duration":  "5 min"
-                        }
-                    ]
-    },
-    {
-        "id":  "short-video",
-        "title":  "Make a 30-second video",
-        "topic":  "Content creation",
-        "description":  "Turn one useful idea into a short video with a clear opening, demonstration, and result.",
-        "published":  true,
-        "lessons":  [
-                        {
-                            "id":  "short-video-1",
-                            "title":  "Plan three beats",
-                            "content":  "Pick one small idea. Write one sentence that opens the video, one action to demonstrate it, and one closing sentence that shows the result.",
-                            "duration":  "5 min"
-                        },
-                        {
-                            "id":  "short-video-2",
-                            "title":  "Record the pieces",
-                            "content":  "Film each beat separately. Record a short sound check first, then leave a pause between takes so you have room to trim.",
-                            "duration":  "5 min"
-                        },
-                        {
-                            "id":  "short-video-3",
-                            "title":  "Trim and caption",
-                            "content":  "Cut pauses, add captions for spoken words, and watch the full draft with the sound off. Remove anything that does not support the main idea.",
-                            "duration":  "5 min"
-                        }
-                    ]
-    }
+  {
+    "id": "first-web-page",
+    "title": "Build your first web page",
+    "topic": "Web development",
+    "description": "Build a small homepage with a clear purpose, then test it on a phone and with a keyboard.",
+    "published": true,
+    "lessons": [
+      {
+        "id": "first-web-page-1",
+        "title": "Choose a purpose",
+        "content": "Write one sentence that explains what someone can do on your page. Turn it into a short main heading, then add two sentences introducing yourself.",
+        "duration": "8 sec",
+        "video": "first-web-page-1.webm",
+        "access": "free",
+        "price": 0
+      },
+      {
+        "id": "first-web-page-2",
+        "title": "Create the page",
+        "content": "Create index.html in a text editor. Add a title, a main heading, a paragraph, and a link. Save and open the file in your browser. Try a link to a second HTML file in the same folder.",
+        "duration": "15 sec",
+        "video": "first-web-page-2.webm",
+        "access": "free",
+        "price": 0
+      },
+      {
+        "id": "first-web-page-3",
+        "title": "Test with real inputs",
+        "content": "Narrow the browser. Confirm the link stays visible and the text still reads easily. Then press Tab to reach the link and Enter to follow it. Revise anything that takes more than one attempt.",
+        "duration": "15 sec",
+        "video": "first-web-page-3.webm",
+        "access": "paid",
+        "price": 5
+      }
+    ]
+  },
+  {
+    "id": "window-portrait",
+    "title": "Take a portrait by a window",
+    "topic": "Photography",
+    "description": "Practice shaping soft daylight with the angle and distance of your subject.",
+    "published": true,
+    "lessons": [
+      {
+        "id": "window-portrait-1",
+        "title": "Find soft light",
+        "content": "Choose a bright window with indirect light, switch off overhead lights, and place your subject just beside the window. Look for clear catchlights in the eyes.",
+        "duration": "9 sec",
+        "video": "window-portrait-1.webm",
+        "access": "free",
+        "price": 0
+      },
+      {
+        "id": "window-portrait-2",
+        "title": "Compare two angles",
+        "content": "Take one frame with the subject turned toward the window and one turned away. Keep your framing similar. Compare the shadows and choose the mood you prefer.",
+        "duration": "12 sec",
+        "video": "window-portrait-2.webm",
+        "access": "free",
+        "price": 0
+      },
+      {
+        "id": "window-portrait-3",
+        "title": "Change the distance",
+        "content": "Move the subject one step back from the window and take another frame. Compare it with your favorite photo and note what changed in the contrast.",
+        "duration": "8 sec",
+        "video": "window-portrait-3.webm",
+        "access": "paid",
+        "price": 5
+      }
+    ]
+  },
+  {
+    "id": "short-video",
+    "title": "Make a 30-second video",
+    "topic": "Content creation",
+    "description": "Turn one useful idea into a short video with a clear opening, demonstration, and result.",
+    "published": true,
+    "lessons": [
+      {
+        "id": "short-video-1",
+        "title": "Plan three beats",
+        "content": "Pick one small idea. Write one sentence that opens the video, one action to demonstrate it, and one closing sentence that shows the result.",
+        "duration": "9 sec",
+        "video": "short-video-1.webm",
+        "access": "free",
+        "price": 0
+      },
+      {
+        "id": "short-video-2",
+        "title": "Record the pieces",
+        "content": "Film each beat separately. Record a short sound check first, then leave a pause between takes so you have room to trim.",
+        "duration": "9 sec",
+        "video": "short-video-2.webm",
+        "access": "free",
+        "price": 0
+      },
+      {
+        "id": "short-video-3",
+        "title": "Trim and caption",
+        "content": "Cut pauses, add captions for spoken words, and watch the full draft with the sound off. Remove anything that does not support the main idea.",
+        "duration": "8 sec",
+        "video": "short-video-3.webm",
+        "access": "paid",
+        "price": 5
+      }
+    ]
+  }
 ]

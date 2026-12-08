@@ -3,33 +3,50 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#252044">
+  <meta name="theme-color" content="#111b2d">
   <title>JZ Admin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="operations.css">
   <link rel="stylesheet" href="interface.css">
+  <link rel="stylesheet" href="academy.css">
+  <link rel="stylesheet" href="portfolio-admin.css">
+  <link rel="stylesheet" href="admin-workspace.css">
 </head>
 <body class="admin-page">
   <section class="admin-login" id="loginView">
-    <div class="login-brand" aria-label="JZ Admin"><span>JZ</span><strong>Site Admin</strong></div>
-    <form id="loginForm" class="login-panel">
-      <div class="login-icon"><i data-lucide="lock-keyhole"></i></div>
-      <h1>Welcome back</h1>
-      <p class="login-copy">Manage your portfolio, Academy, and Market.</p>
-      <label>Email or username<input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required></label>
-      <label>Password<input id="password" type="password" autocomplete="current-password" required autofocus></label>
-      <p class="form-message" id="loginMessage" role="alert"></p>
-      <button class="primary-button" type="submit"><span>Sign in</span><i data-lucide="arrow-right"></i></button>
-      <a class="back-link" href="index.html"><i data-lucide="arrow-left"></i> Back to portfolio</a>
-    </form>
+    <div class="login-intro">
+      <div class="login-brand" aria-label="JZ Workspace"><span>JZ</span><strong>JZ Workspace</strong></div>
+      <div class="login-intro-content">
+        <h2>Website administration</h2>
+        <ul>
+          <li><i data-lucide="shopping-bag" aria-hidden="true"></i> Manage products and orders</li>
+          <li><i data-lucide="book-open" aria-hidden="true"></i> Publish Academy lessons</li>
+          <li><i data-lucide="images" aria-hidden="true"></i> Update portfolio media</li>
+        </ul>
+      </div>
+    </div>
+    <div class="login-form-area">
+      <form id="loginForm" class="login-panel">
+        <div class="login-icon" aria-hidden="true"><i data-lucide="lock-keyhole"></i></div>
+        <h1>Sign in</h1>
+        <p class="login-copy">Use your admin credentials to continue.</p>
+        <label>Email or username<input id="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+        <p class="form-message" id="loginMessage" role="alert"></p>
+        <button class="primary-button" type="submit"><span>Sign in</span><i data-lucide="arrow-right" aria-hidden="true"></i></button>
+        <a class="back-link" href="index.html"><i data-lucide="arrow-left" aria-hidden="true"></i> Back to portfolio</a>
+      </form>
+    </div>
   </section>
 
   <div class="admin-shell" id="dashboard">
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-heading">
-        <a class="sidebar-brand" href="admin.html"><span>JZ</span><strong>Site Admin</strong></a>
+        <a class="sidebar-brand" href="#overview"><span>JZ</span><strong>JZ Workspace</strong></a>
         <button class="icon-button sidebar-close" id="closeMobileMenu" type="button" aria-label="Close navigation">×</button>
       </div>
       <nav class="sidebar-nav" aria-label="Admin navigation">
@@ -38,23 +55,23 @@
           <h2 id="market-nav">Market</h2>
           <a class="nav-item" href="#products" data-view="products"><i data-lucide="package" aria-hidden="true"></i><span>Products</span></a>
           <a class="nav-item" href="#orders" data-view="orders"><i data-lucide="shopping-bag" aria-hidden="true"></i><span>Orders</span><b id="newOrders">0</b></a>
-          <a class="nav-item" href="operations.html"><i data-lucide="chart-no-axes-combined" aria-hidden="true"></i><span>Operations</span></a>
+          <a class="nav-item" href="#operations" data-view="operations"><i data-lucide="chart-no-axes-combined" aria-hidden="true"></i><span>Operations</span></a>
           <a class="nav-item" href="shop.html" target="_blank" rel="noopener"><i data-lucide="external-link" aria-hidden="true"></i><span>View market<span class="nav-sr-only"> (opens in a new tab)</span></span></a>
         </section>
         <section class="admin-nav-group" aria-labelledby="content-nav">
           <h2 id="content-nav">Content</h2>
-          <a class="nav-item" href="portfolio-admin.html"><i data-lucide="images" aria-hidden="true"></i><span>Portfolio previews</span></a>
-          <a class="nav-item" href="academy-admin.html"><i data-lucide="book-open" aria-hidden="true"></i><span>Academy courses</span></a>
+          <a class="nav-item" href="#portfolio" data-view="portfolio"><i data-lucide="images" aria-hidden="true"></i><span>Portfolio previews</span></a>
+          <a class="nav-item" href="#academy" data-view="academy"><i data-lucide="book-open" aria-hidden="true"></i><span>Academy courses</span></a>
           <a class="nav-item" href="#streams" data-view="streams"><i data-lucide="clapperboard" aria-hidden="true"></i><span>Streams</span></a>
         </section>
         <section class="admin-nav-group" aria-labelledby="settings-nav">
           <h2 id="settings-nav">Access</h2>
-          <a class="nav-item" href="team.html"><i data-lucide="users" aria-hidden="true"></i><span>Team access</span></a>
+          <a class="nav-item" href="#team" data-view="team"><i data-lucide="users" aria-hidden="true"></i><span>Team access</span></a>
         </section>
       </nav>
       <div class="account-block">
         <div class="account-avatar" id="accountAvatar">JZ</div>
-        <div><strong id="accountName">Owner</strong><span>Administrator</span></div>
+        <div><strong id="accountName">Owner</strong><span id="accountRole">Owner</span></div>
         <button class="icon-button" id="logout" type="button" title="Sign out" aria-label="Sign out"><i data-lucide="log-out"></i></button>
       </div>
     </aside>
@@ -62,37 +79,51 @@
     <main class="admin-main">
       <header class="topbar">
         <button class="icon-button mobile-menu" id="mobileMenu" type="button" title="Open navigation" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu"></i></button>
-        <div><p class="eyebrow" id="viewEyebrow">Business snapshot</p><h1 id="viewTitle" tabindex="-1">Overview</h1></div>
+        <div class="admin-view-heading"><p class="eyebrow" id="viewEyebrow">Dashboard</p><h1 id="viewTitle" tabindex="-1">Overview</h1></div>
         <div class="topbar-actions">
           <button class="icon-button" id="refreshData" type="button" title="Refresh data" aria-label="Refresh data"><i data-lucide="refresh-cw"></i></button>
           <button class="primary-button compact" id="newProduct" type="button"><i data-lucide="plus"></i><span>Add product</span></button>
           <button class="primary-button compact" id="newStream" type="button" hidden><i data-lucide="upload"></i><span>Upload stream</span></button>
+          <a class="secondary-button admin-view-public" id="adminViewPublic" target="_blank" rel="noopener" hidden></a>
         </div>
       </header>
       <p id="adminDataMessage" class="admin-data-message" role="status" hidden></p>
 
       <section class="app-view active" id="overviewView">
-        <section class="admin-content-overview" aria-labelledby="content-tools-title">
-          <div><h2 id="content-tools-title">Site content</h2><p>Update what visitors see across your portfolio and Academy.</p></div>
-          <div class="admin-content-links">
-            <a href="portfolio-admin.html"><i data-lucide="images" aria-hidden="true"></i><span><strong>Portfolio previews</strong><small>Images and video for each card</small></span><span aria-hidden="true">↗</span></a>
-            <a href="academy-admin.html"><i data-lucide="book-open" aria-hidden="true"></i><span><strong>Academy courses</strong><small>Lessons, drafts, and publishing</small></span><span aria-hidden="true">↗</span></a>
-          </div>
-        </section>
-        <div class="metric-strip">
+        <div class="metric-strip" aria-label="Store totals">
           <article><i data-lucide="chart-no-axes-column" aria-hidden="true"></i><span>Revenue</span><strong id="overviewRevenue">$0</strong><small>Non-cancelled orders</small></article>
           <article><i data-lucide="shopping-bag" aria-hidden="true"></i><span>Open orders</span><strong id="overviewOpen">0</strong><small>Awaiting completion</small></article>
           <article><i data-lucide="package" aria-hidden="true"></i><span>Products</span><strong id="overviewProducts">0</strong><small id="overviewStock">0 units in stock</small></article>
           <article><i data-lucide="triangle-alert" aria-hidden="true"></i><span>Low stock</span><strong id="overviewLow">0</strong><small>Below 3 units</small></article>
         </div>
         <div class="overview-grid">
+          <section class="workspace-section admin-revenue" aria-labelledby="trendTitle">
+            <div class="section-heading">
+              <div><h2 id="trendTitle">Revenue trend</h2><p>Last 7 days</p></div>
+              <strong id="trendTotal">$0</strong>
+            </div>
+            <div class="admin-chart">
+              <ol id="revenueTrend" aria-label="Daily revenue over the last seven days"></ol>
+              <p id="revenueTrendEmpty" hidden>No orders in the last 7 days.</p>
+            </div>
+          </section>
           <section class="workspace-section">
-            <div class="section-heading"><div><p class="eyebrow">Latest activity</p><h2>Recent orders</h2></div><button class="text-button" data-go-view="orders">View all <i data-lucide="arrow-right"></i></button></div>
+            <div class="section-heading"><h2>Recent orders</h2><button class="text-button" type="button" data-go-view="orders">View all <i data-lucide="arrow-right" aria-hidden="true"></i></button></div>
             <div id="recentOrders" class="compact-list"></div>
           </section>
+        </div>
+        <div class="overview-grid admin-overview-bottom">
           <section class="workspace-section attention-section">
-            <div class="section-heading"><div><p class="eyebrow">Inventory</p><h2>Needs attention</h2></div><button class="text-button" data-go-view="products">Inventory <i data-lucide="arrow-right"></i></button></div>
+            <div class="section-heading"><h2>Inventory alerts</h2><button class="text-button" type="button" data-go-view="products">Inventory <i data-lucide="arrow-right" aria-hidden="true"></i></button></div>
             <div id="stockAlerts" class="compact-list"></div>
+          </section>
+          <section class="workspace-section admin-content-overview" aria-labelledby="content-tools-title">
+            <div class="section-heading"><h2 id="content-tools-title">Content shortcuts</h2></div>
+            <div class="admin-content-links">
+              <a href="#portfolio"><i data-lucide="images" aria-hidden="true"></i><span><strong>Portfolio previews</strong><small>Manage images and video</small></span><span aria-hidden="true">↗</span></a>
+              <a href="#academy"><i data-lucide="book-open" aria-hidden="true"></i><span><strong>Academy courses</strong><small>Edit and publish lessons</small></span><span aria-hidden="true">↗</span></a>
+              <a href="#streams"><i data-lucide="clapperboard" aria-hidden="true"></i><span><strong>Streams</strong><small>Manage the replay library</small></span><span aria-hidden="true">↗</span></a>
+            </div>
           </section>
         </div>
       </section>
@@ -129,6 +160,137 @@
         </div>
         <div class="order-list" id="ordersList"></div>
       </section>
+      <section class="app-view admin-tool-view" id="portfolioView" aria-labelledby="viewTitle"></section>
+      <template id="portfolioTemplate">
+        <div class="admin-tool-surface portfolio-admin-page">
+          <p id="portfolioAdminStatus" role="status">Loading portfolio cards…</p>
+          <div class="portfolio-editor" id="portfolioEditor" hidden>
+          <aside class="media-editor-card">
+          <h2>Portfolio cards</h2>
+          <nav id="portfolioCardList" aria-label="Portfolio cards"></nav>
+          </aside>
+          <section class="media-editor-card">
+          <p class="overline" id="selectedSection"></p>
+          <h2 id="selectedCard"></h2>
+          <form id="portfolioMediaForm" aria-labelledby="selectedCard">
+          <fieldset id="portfolioMediaFields">
+          <legend>Images and video</legend>
+          <label>Image link <input name="image" type="text" maxlength="2000" placeholder="https://… or upload an image"></label>
+          <label class="media-upload">Upload image <input name="imageFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+          <label>Image description <input name="alt" type="text" maxlength="180" placeholder="Describe what the image shows"></label>
+          <label>Video link <input name="video" type="text" maxlength="2000" placeholder="https://… or upload a video"></label>
+          <label class="media-upload">Upload video <input name="videoFile" type="file" accept="video/mp4,video/webm"></label>
+          <small>Use a direct HTTPS media link or upload JPG, PNG, WebP, MP4, or WebM. Clear a link to remove it from the popup.</small>
+          <div class="media-editor-actions">
+          <button type="button" id="refreshPreview">Refresh preview</button>
+          <button class="media-save" type="submit">Save preview</button>
+          </div>
+          </fieldset>
+          <p id="portfolioSaveStatus" role="status"></p>
+          </form>
+          </section>
+          <aside class="media-editor-card media-preview-card" aria-labelledby="mediaPreviewTitle">
+          <h2 id="mediaPreviewTitle">Popup preview</h2>
+          <div id="portfolioLivePreview"></div>
+          </aside>
+          </div>
+        </div>
+      </template>
+
+      <section class="app-view admin-tool-view" id="academyView" aria-labelledby="viewTitle"></section>
+      <template id="academyTemplate">
+        <div class="admin-tool-surface academy-admin-page">
+          <p id="academyAdminStatus" role="status">Loading courses…</p>
+          <div class="academy-editor-layout" id="academyEditor" hidden>
+          <section class="academy-editor-card" aria-labelledby="courseListTitle">
+          <h2 id="courseListTitle">Courses</h2>
+          <button class="academy-control academy-primary" type="button" id="newCourse">New course</button>
+          <ul id="adminCourseList"></ul>
+          </section>
+          <form class="academy-editor-card academy-course-form" id="academyCourseForm">
+          <h2 id="formTitle">New course</h2>
+          <div class="academy-editor-fields">
+          <label>Title <input name="title" maxlength="100" required></label>
+          <label>Topic <input name="topic" maxlength="60" required></label>
+          </div>
+          <label>Description <textarea name="description" maxlength="500" rows="3" required></textarea></label>
+          <label class="academy-publish"><input type="checkbox" name="published"> Published in the Academy</label>
+          <h3>Lessons</h3>
+          <div id="courseLessonFields"></div>
+          <div class="academy-lesson-actions">
+          <button class="academy-control" id="addCourseLesson" type="button">Add lesson</button>
+          <button class="academy-control academy-primary" type="submit">Save course</button>
+          </div>
+          <p id="courseSaveStatus" role="status"></p>
+          </form>
+          </div>
+          <template id="lessonFieldsTemplate">
+          <fieldset>
+          <legend></legend>
+          <div class="academy-editor-fields">
+          <label>Lesson title <input name="lessonTitle" maxlength="100" required></label>
+          <label>Video length <input name="lessonDuration" maxlength="30" placeholder="5 min"></label>
+          <label>Access
+          <select name="lessonAccess"><option value="free">Free</option><option value="paid">Paid</option></select>
+          </label>
+          <label data-lesson-price hidden>Price in USD <input name="lessonPrice" type="number" min="0.01" max="10000" step="0.01"></label>
+          </div>
+          <label>Lesson video <input name="lessonVideoFile" type="file" accept="video/mp4,video/webm"></label>
+          <p class="academy-video-status" data-video-status role="status"></p>
+          <label>Optional lesson notes or transcript <textarea name="lessonContent" rows="4" maxlength="6000"></textarea></label>
+          <div class="academy-lesson-actions">
+          <button class="academy-control" type="button" data-issue-code hidden>Create access code</button>
+          <button class="academy-control" type="button" data-remove-lesson>Remove lesson</button>
+          </div>
+          <label class="academy-issued-code" hidden>Share this code after confirming payment <input name="issuedCode" type="text" readonly></label>
+          </fieldset>
+          </template>
+        </div>
+      </template>
+
+      <section class="app-view admin-tool-view" id="operationsView" aria-labelledby="viewTitle"></section>
+      <template id="operationsTemplate">
+        <div class="admin-tool-surface ops-page">
+          <p id="operationsMessage" class="admin-tool-status" role="status"></p>
+          <nav class="ops-tabs" aria-label="Operations sections">
+            <button class="active" type="button" data-panel="overview">Overview</button>
+            <button type="button" data-panel="customers">Customers</button>
+            <button type="button" data-panel="payments">Payments</button>
+            <button type="button" data-panel="discounts">Discounts</button>
+            <button type="button" data-panel="settings">Settings</button>
+            <button type="button" data-panel="audit">Activity</button>
+            <button type="button" data-panel="backup">Backup</button>
+          </nav>
+          <section id="overview" class="ops-panel active"><div class="metric-grid" id="metrics"></div><h2>Low-stock alerts</h2><div id="lowStockList" class="simple-list"></div><h2>Sales by category</h2><div id="categoryReport" class="bar-list"></div></section>
+          <section id="customers" class="ops-panel"><h2>Customers</h2><div id="customerList" class="data-list"></div></section>
+          <section id="payments" class="ops-panel"><h2>Payments & invoices</h2><div id="paymentList" class="data-list"></div></section>
+          <section id="discounts" class="ops-panel"><h2>Discount codes</h2><form id="discountForm" class="inline-form"><input name="code" placeholder="CODE" required><select name="type"><option value="percent">Percentage</option><option value="fixed">Fixed amount</option></select><input name="value" type="number" min="0" placeholder="Value" required><input name="expiresAt" type="date"><button>Add discount</button></form><div id="discountList" class="data-list"></div></section>
+          <section id="settings" class="ops-panel"><h2>Store settings</h2><form id="settingsForm"><div class="settings-grid"><label>Currency<input name="currency" maxlength="3"></label><label>Low-stock threshold<input name="lowStockThreshold" type="number" min="0"></label><label>Tax rate (%)<input name="taxRate" type="number" min="0" step="0.01"></label><label>Contact email<input name="contactEmail" type="email"></label><label>Contact phone<input name="contactPhone"></label></div><label>Bank-transfer instructions<textarea name="bankInstructions" rows="3"></textarea></label><label>Delivery zones <small>One per line: id | name | fee</small><textarea name="deliveryZones" rows="6"></textarea></label><p id="settingsMessage"></p><button class="primary">Save settings</button></form></section>
+          <section id="audit" class="ops-panel"><h2>Activity history</h2><div id="auditList" class="data-list"></div></section>
+          <section id="backup" class="ops-panel"><h2>Backup & recovery</h2><p>Download a complete copy of products, orders, settings, discounts, and activity.</p><button class="primary" id="downloadBackup">Download backup</button><label class="restore">Restore from backup<input id="restoreFile" type="file" accept="application/json"></label><p id="backupMessage"></p></section>
+        </div>
+      </template>
+
+      <section class="app-view admin-tool-view" id="teamView" aria-labelledby="viewTitle"></section>
+      <template id="teamTemplate">
+        <div class="admin-tool-surface ops-page">
+          <section class="ops-panel active">
+            <h2>Add a team member</h2>
+            <form id="teamForm" class="inline-form admin-team-form">
+              <label>Full name <input name="name" required></label>
+              <label>Username <input name="username" required></label>
+              <label>Role <select name="role"><option value="staff">Staff</option><option value="manager">Manager</option><option value="owner">Owner</option></select></label>
+              <label>Password <input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+              <button type="submit">Add account</button>
+            </form>
+            <p id="teamMessage" role="status"></p>
+          </section>
+          <section class="ops-panel active">
+            <h2>Accounts</h2>
+            <div id="teamList" class="data-list"></div>
+          </section>
+        </div>
+      </template>
     </main>
   </div>
 
@@ -173,6 +335,7 @@
   <button class="sidebar-overlay" id="sidebarOverlay" type="button" aria-label="Close navigation" tabindex="-1"></button>
 
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="portfolio-preview.js"></script>
   <script src="admin-session.js"></script>
   <script src="admin.js"></script>
 </body>

@@ -17,8 +17,8 @@ Then open:
 - Market: <http://localhost:8002/shop.html>
 - Stream Vault: <http://localhost:8002/streams.html>
 - Owner dashboard: <http://localhost:8002/admin.html>
-- Business operations: <http://localhost:8002/operations.html>
-- Team access: <http://localhost:8002/team.html>
+- Business operations: <http://localhost:8002/admin.html#operations>
+- Team access: <http://localhost:8002/admin.html#team>
 - JZ Academy: <http://localhost:8002/learn.html>
 
 You can also use the launcher:
@@ -54,7 +54,11 @@ Online card payments, transactional email, delivery pricing, tax, customer accou
 
 ## JZ Academy
 
-The Academy runs on the same site as the portfolio and Market. Start a course from `/learn.html`. Lesson progress and notes are saved in the browser. Owners and managers can publish courses or save them as drafts from **Academy courses** in the admin dashboard. The site includes three starter courses and stores course edits in `data/academy.json`.
+The Academy runs on the same site as the portfolio and Market. Start a course from `/learn.html`. The three starter courses include free and paid video lessons. Lesson progress and notes are saved in the browser.
+
+Owners and managers can upload MP4 or WebM lesson videos up to 100 MB from **Academy courses**, set each lesson to free or paid, and publish the course. Paid prices are in USD. Learners request payment details by email. After confirming payment, an admin can create a learner access code on the saved lesson and share it with the learner. Entering the code unlocks that lesson in the current browser session. Paid video files are served through the protected lesson endpoint.
+
+The data volume preserves course edits, access codes, and uploaded lesson videos. Starter videos are bundled with the app.
 
 ## Portfolio previews
 

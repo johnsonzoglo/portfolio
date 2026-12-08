@@ -34,7 +34,13 @@ function showDashboard(user){
     return;
   }
   loginView.style.display='none';dashboard.classList.add('visible');
-  if(user){$('#accountName').textContent=user.name||user.username;$('#accountAvatar').textContent=initials(user.name||user.username)}
+  if (user) {
+    const name = user.name || user.username;
+    $('#accountName').textContent = name;
+    $('#accountAvatar').textContent = initials(name);
+    $('#accountRole').textContent = { owner: 'Owner', manager: 'Manager', staff: 'Staff' }[user.role] || 'Administrator';
+  }
+  mountAdminTool(activeView);
   loadAll();
 }
 function showLogin(message = '') {
@@ -43,6 +49,10 @@ function showLogin(message = '') {
   closeSidebar();
   closeEditor();
   closeStreamEditor();
+  for (const panel of $$('.admin-tool-view')) {
+    panel.replaceChildren();
+    panel.removeAttribute('aria-busy');
+  }
   dashboard.classList.remove('visible');
   loginView.style.display = 'grid';
   $('#password').value = '';
@@ -78,7 +88,7 @@ async function loadAll(){
   dataMessage.hidden = true;
   try{[products,orders,streams]=await Promise.all([api('/api/admin/products'),api('/api/admin/orders'),api('/api/admin/streams')]);renderAll()}
   catch {
-    if (token) {
+    if (token && !Object.hasOwn(adminTools, activeView)) {
       dataMessage.textContent = 'Some dashboard data could not load. Use Refresh data to try again.';
       dataMessage.hidden = false;
     }
@@ -93,8 +103,49 @@ function renderOverview(){
   $('#overviewProducts').textContent=products.length;
   $('#overviewStock').textContent=`${products.reduce((sum,product)=>sum+product.stock,0)} units in stock`;
   $('#overviewLow').textContent=lowStock.length;
+  renderRevenueTrend(validOrders);
   $('#recentOrders').innerHTML=orders.length?orders.slice(0,5).map(order=>`<div class="compact-row"><div><strong>${esc(order.number)}</strong><span>${esc(order.customer.name)} · ${date(order.createdAt)}</span></div><div><span class="status-pill ${esc(order.status)}">${esc(order.status)}</span></div><b>${money(order.total)}</b></div>`).join(''):emptyState('receipt-text','No orders yet','New customer orders will appear here.');
   $('#stockAlerts').innerHTML=lowStock.length?lowStock.slice(0,5).map(product=>`<div class="compact-row"><div><strong>${esc(product.name)}</strong><span>${esc(product.category)}</span></div><div><span>${product.stock===0?'Out of stock':`${product.stock} remaining`}</span></div><button class="icon-button" data-quick-edit="${esc(product.id)}" title="Edit product" aria-label="Edit ${esc(product.name)}"><i data-lucide="pencil"></i></button></div>`).join(''):emptyState('circle-check','Inventory looks good','No products are currently below the stock threshold.');
+}
+
+function renderRevenueTrend(validOrders) {
+  const today = new Date();
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today);
+    date.setDate(today.getDate() - 6 + index);
+    return { date, amount: 0 };
+  });
+  const byDate = new Map(days.map(day => [day.date.toDateString(), day]));
+  for (const order of validOrders) {
+    const day = byDate.get(new Date(order.createdAt).toDateString());
+    if (day) day.amount += Number(order.total) || 0;
+  }
+  const total = days.reduce((sum, day) => sum + day.amount, 0);
+  const scale = Math.max(1, ...days.map(day => day.amount));
+  const weekday = new Intl.DateTimeFormat('en', { weekday: 'short' });
+  const fullDate = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'short', day: 'numeric' });
+  $('#trendTotal').textContent = money(total);
+  $('#revenueTrendEmpty').hidden = total > 0;
+  $('#revenueTrend').replaceChildren(...days.map(day => {
+    const entry = document.createElement('li');
+    entry.className = 'admin-chart-day';
+    entry.title = `${fullDate.format(day.date)}: ${money(day.amount)}`;
+    const track = document.createElement('div');
+    track.className = 'admin-chart-track';
+    track.setAttribute('aria-hidden', 'true');
+    const bar = document.createElement('span');
+    bar.className = 'admin-chart-bar';
+    bar.style.setProperty('--bar-size', `${Math.max(0, day.amount / scale) * 100}%`);
+    track.append(bar);
+    const date = document.createElement('span');
+    date.setAttribute('aria-hidden', 'true');
+    date.textContent = weekday.format(day.date);
+    const value = document.createElement('span');
+    value.className = 'nav-sr-only';
+    value.textContent = entry.title;
+    entry.append(track, date, value);
+    return entry;
+  }));
 }
 
 function filteredProducts(){
@@ -127,7 +178,58 @@ function renderOrders(){
   icons();
 }
 
-const viewMeta={overview:['Overview','Business snapshot'],products:['Products','Inventory management'],streams:['Streams','Video library'],orders:['Orders','Order management']};
+const viewMeta = {
+  overview: ['Overview', 'Dashboard'],
+  products: ['Products', 'Market'],
+  orders: ['Orders', 'Market'],
+  streams: ['Streams', 'Content'],
+  portfolio: ['Portfolio previews', 'Content'],
+  academy: ['Academy courses', 'Content'],
+  operations: ['Operations', 'Market'],
+  team: ['Team access', 'Settings']
+};
+const adminTools = {
+  portfolio: () => import('./portfolio-admin.js'),
+  academy: () => import('./academy-admin.js'),
+  operations: () => import('./operations.js'),
+  team: () => import('./team.js')
+};
+const publicToolLinks = {
+  portfolio: ['index.html#work', 'View portfolio ↗'],
+  academy: ['learn.html', 'View Academy ↗']
+};
+
+async function mountAdminTool(view) {
+  if (!token || !Object.hasOwn(adminTools, view)) return;
+  const panel = document.getElementById(`${view}View`);
+  if (panel.firstChild) return;
+  const root = document.getElementById(`${view}Template`).content.firstElementChild.cloneNode(true);
+  panel.setAttribute('aria-busy', 'true');
+  panel.append(root);
+  const mountingToken = token;
+  try {
+    const { default: mount } = await adminTools[view]();
+    if (root.isConnected && token === mountingToken) await mount(root, api);
+  } catch (error) {
+    if (!root.isConnected || token !== mountingToken) return;
+    const status = document.createElement('p');
+    status.textContent = error.message || 'This section could not load.';
+    status.setAttribute('role', 'alert');
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'secondary-button';
+    retry.textContent = 'Try again';
+    retry.addEventListener('click', () => {
+      panel.replaceChildren();
+      mountAdminTool(view);
+    });
+    root.className = 'admin-tool-error';
+    root.replaceChildren(status, retry);
+  } finally {
+    if (root.isConnected) panel.removeAttribute('aria-busy');
+  }
+}
+
 function setView(view){
   activeView = view;
   for (const item of $$('.nav-item[data-view]')) {
@@ -139,8 +241,19 @@ function setView(view){
   for (const panel of $$('.app-view')) panel.classList.toggle('active', panel.id === `${view}View`);
   $('#viewTitle').textContent = viewMeta[view][0];
   $('#viewEyebrow').textContent = viewMeta[view][1];
-  $('#newProduct').hidden = ['streams', 'orders'].includes(view);
+  const hasTool = Object.hasOwn(adminTools, view);
+  $('#refreshData').hidden = hasTool;
+  $('#newProduct').hidden = !['overview', 'products'].includes(view);
   $('#newStream').hidden = view !== 'streams';
+  const publicLink = $('#adminViewPublic');
+  const action = publicToolLinks[view];
+  publicLink.hidden = !action;
+  if (action) {
+    publicLink.href = action[0];
+    publicLink.textContent = action[1];
+  }
+  dataMessage.hidden = true;
+  if (dashboard.classList.contains('visible')) mountAdminTool(view);
 }
 function viewFromLocation() {
   const view = location.hash.slice(1);

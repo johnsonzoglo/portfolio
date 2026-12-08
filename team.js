@@ -1,1 +1,77 @@
-const token=sessionStorage.getItem(adminSession.key);if(!token)adminSession.signIn();const esc=v=>{const e=document.createElement('span');e.textContent=v;return e.innerHTML};async function api(url,options={}){const r=await fetch(url,{...options,headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`}}),d=await r.json();if(r.status===401&&token)adminSession.signIn({expired:true});if(!r.ok)throw new Error(d.error);return d}let users=[];async function load(){users=await api('/api/admin/users');document.querySelector('#teamList').innerHTML=users.map(u=>`<div class="list-row"><div><strong>${esc(u.name)}</strong><br><small>@${esc(u.username)}</small></div><select data-role="${u.id}">${['owner','manager','staff'].map(r=>`<option ${r===u.role?'selected':''}>${r}</option>`).join('')}</select><span>${u.active?'Active':'Disabled'}</span><button data-password="${u.id}">Reset password</button><button data-active="${u.id}" data-value="${!u.active}">${u.active?'Disable':'Enable'}</button></div>`).join('')}document.querySelector('#teamForm').addEventListener('submit',async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));try{await api('/api/admin/users',{method:'POST',body:JSON.stringify(data)});e.target.reset();await load()}catch(error){document.querySelector('#teamMessage').textContent=error.message}});document.querySelector('#teamList').addEventListener('change',async e=>{if(e.target.dataset.role){await api(`/api/admin/users/${e.target.dataset.role}`,{method:'PATCH',body:JSON.stringify({role:e.target.value})});await load()}});document.querySelector('#teamList').addEventListener('click',async e=>{try{if(e.target.dataset.password){const password=prompt('Enter a new password with at least 8 characters:');if(password)await api(`/api/admin/users/${e.target.dataset.password}`,{method:'PATCH',body:JSON.stringify({password})})}if(e.target.dataset.active){await api(`/api/admin/users/${e.target.dataset.active}`,{method:'PATCH',body:JSON.stringify({active:e.target.dataset.value==='true'})})}await load()}catch(error){document.querySelector('#teamMessage').textContent=error.message}});load().catch(error=>document.querySelector('#teamMessage').textContent=error.message);
+export default async function mountTeam(root, request) {
+  const form = root.querySelector('#teamForm');
+  const list = root.querySelector('#teamList');
+  const message = root.querySelector('#teamMessage');
+  const roles = ['owner', 'manager', 'staff'];
+
+  async function load() {
+    const users = await request('/api/admin/users');
+    list.replaceChildren(...users.map(user => {
+      const row = document.createElement('div');
+      row.className = 'list-row';
+      const identity = document.createElement('div');
+      const name = document.createElement('strong');
+      name.textContent = user.name;
+      const username = document.createElement('small');
+      username.textContent = '@' + user.username;
+      identity.append(name, document.createElement('br'), username);
+      const role = document.createElement('select');
+      role.dataset.role = user.id;
+      role.setAttribute('aria-label', `Role for ${user.name}`);
+      for (const value of roles) role.add(new Option(value, value, false, user.role === value));
+      const status = document.createElement('span');
+      status.textContent = user.active !== false ? 'Active' : 'Disabled';
+      const password = document.createElement('button');
+      password.type = 'button';
+      password.dataset.password = user.id;
+      password.textContent = 'Reset password';
+      const activity = document.createElement('button');
+      activity.type = 'button';
+      activity.dataset.active = user.id;
+      activity.dataset.value = String(user.active === false);
+      activity.textContent = user.active !== false ? 'Disable' : 'Enable';
+      row.append(identity, role, status, password, activity);
+      return row;
+    }));
+  }
+
+  async function update(id, changes) {
+    await request('/api/admin/users/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(changes) });
+  }
+
+  async function run(action, success) {
+    message.textContent = '';
+    try {
+      await action();
+      await load();
+      message.textContent = success;
+    } catch (error) {
+      message.textContent = error.message;
+    }
+  }
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    run(async () => {
+      const data = Object.fromEntries(new FormData(form));
+      await request('/api/admin/users', { method: 'POST', body: JSON.stringify(data) });
+      form.reset();
+    }, 'Account added.');
+  });
+  list.addEventListener('change', event => {
+    const { role } = event.target.dataset;
+    if (role) run(() => update(role, { role: event.target.value }), 'Role updated.');
+  });
+  list.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const { password, active, value } = button.dataset;
+    if (password) {
+      const next = prompt('Enter a new password with at least 8 characters:');
+      if (next) run(() => update(password, { password: next }), 'Password updated.');
+    }
+    if (active) run(() => update(active, { active: value === 'true' }), 'Account status updated.');
+  });
+
+  await load();
+}
