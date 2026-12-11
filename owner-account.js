@@ -2,6 +2,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
+class OwnerSeedConfigurationError extends Error {}
+
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
   return `${salt}:${crypto.scryptSync(password, salt, 64).toString('hex')}`;
@@ -22,16 +24,16 @@ function seedOwner(usersFile, { email, password, reset = false }) {
   const address = String(email || '').trim().toLowerCase();
   if (!address && !password && !reset) return false;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) || address.length > 254) {
-    throw new Error('ADMIN_EMAIL must contain a valid email address.');
+    throw new OwnerSeedConfigurationError('ADMIN_EMAIL must contain a valid email address.');
   }
   if (typeof password !== 'string' || password.length < 12 || password.length > 200) {
-    throw new Error('ADMIN_PASSWORD must contain 12 to 200 characters.');
+    throw new OwnerSeedConfigurationError('ADMIN_PASSWORD must contain 12 to 200 characters.');
   }
   if (users.some(user => user !== owner && [user.username, user.email].includes(address))) {
-    throw new Error('The owner email is already used by another account.');
+    throw new OwnerSeedConfigurationError('The owner email is already used by another account.');
   }
   if (!owner && users.some(user => user.username === 'owner')) {
-    throw new Error('The owner username is already used by another account.');
+    throw new OwnerSeedConfigurationError('The owner username is already used by another account.');
   }
 
   const account = owner || {
@@ -55,4 +57,4 @@ function seedOwner(usersFile, { email, password, reset = false }) {
   return true;
 }
 
-module.exports = { hashPassword, seedOwner };
+module.exports = { hashPassword, seedOwner, OwnerSeedConfigurationError };

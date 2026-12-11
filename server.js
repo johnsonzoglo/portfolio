@@ -2,7 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { hashPassword, seedOwner } = require('./owner-account');
+const { hashPassword, seedOwner, OwnerSeedConfigurationError } = require('./owner-account');
 
 const ROOT = __dirname;
 const DATA = path.join(ROOT, 'data');
@@ -49,8 +49,13 @@ fs.mkdirSync(ACADEMY_VIDEOS, { recursive: true });
 const business = require('./business')(ROOT);
 const academy = require('./academy-store')(path.join(DATA, 'academy.json'));
 const verifyPassword=(password,stored)=>{try{const[salt,hash]=stored.split(':'),actual=crypto.scryptSync(password,salt,64),expected=Buffer.from(hash,'hex');return actual.length===expected.length&&crypto.timingSafeEqual(actual,expected)}catch{return false}};
-if (seedOwner(USERS_FILE, { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD })) {
-  console.log('Initial owner account created.');
+try {
+  if (seedOwner(USERS_FILE, { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD })) {
+    console.log('Initial owner account created.');
+  }
+} catch (error) {
+  if (!(error instanceof OwnerSeedConfigurationError)) throw error;
+  console.error(`Owner setup skipped: ${error.message} Correct the deployment environment or run npm run seed:admin.`);
 }
 if(!fs.existsSync(STREAMS_FILE))fs.writeFileSync(STREAMS_FILE,'[]');
 
@@ -146,6 +151,9 @@ function academyVideoPath(name) {
 }
 
 async function api(req,res,url) {
+  if (req.method === 'GET' && url.pathname === '/api/health') {
+    return json(res, 200, { status: 'ok' });
+  }
   if (req.method==='POST' && url.pathname==='/api/admin/login') {
     const ip = req.socket.remoteAddress || 'local';
     const now = Date.now();

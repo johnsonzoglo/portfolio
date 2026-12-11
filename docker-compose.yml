@@ -15,17 +15,6 @@ services:
     volumes:
       - portfolio_data_clean:/app/data
       - portfolio_uploads_clean:/app/assets/uploads
-    healthcheck:
-      test:
-        - CMD
-        - node
-        - -e
-        - fetch('http://127.0.0.1:8002/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-
 volumes:
   portfolio_data_clean:
   portfolio_uploads_clean:

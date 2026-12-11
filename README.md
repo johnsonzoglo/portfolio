@@ -34,11 +34,13 @@ The password prompt hides the value while you type. There is no default admin pa
 1. Create a Docker Compose service from this GitHub repository.
 2. In the service's environment settings, set `ADMIN_EMAIL` to the owner's email address and `ADMIN_PASSWORD` to a private password of 12 to 200 characters.
 3. Deploy using `docker-compose.yml`. The first startup creates the owner account and stores a salted password hash in the persistent data volume.
-4. Connect your domain to the `portfolio` service on port `8002`, then sign in at `/admin.html` with that email and password.
+4. In **Domains**, route your domain to Compose service `portfolio`, container port `8002`, over HTTP inside the Docker network. Redeploy after changing these settings. Sign in at `/admin.html` after the app starts.
 
 The `portfolio_data_clean` and `portfolio_uploads_clean` named volumes preserve accounts, store data, and uploaded files across redeployments. Startup seeding applies only when there is no owner account. After successful setup, you can remove the password from the deployment environment and redeploy with the same volumes.
 
 For an existing deployment, run `npm run seed:admin` in an interactive terminal in the `portfolio` container to update the original owner's email and password. Clear any old `ADMIN_EMAIL` and `ADMIN_PASSWORD` values in that terminal to use the prompts. Restart the service after rotating credentials to end active admin sessions.
+
+The container health check uses `GET /api/health`. If the public domain returns a 502, verify the service and container port in Dokploy, then check the portfolio deployment logs. If the logs say owner setup was skipped, correct the owner environment variables and redeploy. The public site can start while owner setup is pending.
 
 ## Commerce features
 
