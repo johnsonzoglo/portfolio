@@ -35,7 +35,7 @@ const portfolioTypes = {
   'video/webm': { extension: '.webm', limit: 100_000_000 }
 };
 const UPLOADS = path.join(ROOT, 'assets', 'uploads');
-const PORT = Number(process.env.PORT || 8002);
+const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 const sessions = new Map();
 const loginAttempts = new Map();

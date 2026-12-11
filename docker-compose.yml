@@ -7,11 +7,11 @@ services:
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
-      PORT: 8002
+      PORT: 3000
       ADMIN_EMAIL: "${ADMIN_EMAIL:-}"
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
     expose:
-      - "8002"
+      - "3000"
     volumes:
       - portfolio_data_clean:/app/data
       - portfolio_uploads_clean:/app/assets/uploads

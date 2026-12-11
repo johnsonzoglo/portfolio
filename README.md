@@ -13,18 +13,18 @@ npm start
 
 Then open:
 
-- Portfolio: <http://localhost:8002>
-- Market: <http://localhost:8002/shop.html>
-- Stream Vault: <http://localhost:8002/streams.html>
-- Owner dashboard: <http://localhost:8002/admin.html>
-- Business operations: <http://localhost:8002/admin.html#operations>
-- Team access: <http://localhost:8002/admin.html#team>
-- JZ Academy: <http://localhost:8002/learn.html>
+- Portfolio: <http://localhost:3000>
+- Market: <http://localhost:3000/shop.html>
+- Stream Vault: <http://localhost:3000/streams.html>
+- Owner dashboard: <http://localhost:3000/admin.html>
+- Business operations: <http://localhost:3000/admin.html#operations>
+- Team access: <http://localhost:3000/admin.html#team>
+- JZ Academy: <http://localhost:3000/learn.html>
 
 You can also use the launcher:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\server.ps1 -Port 8002
+powershell -ExecutionPolicy Bypass -File .\server.ps1 -Port 3000
 ```
 
 The password prompt hides the value while you type. There is no default admin password.
@@ -34,7 +34,7 @@ The password prompt hides the value while you type. There is no default admin pa
 1. Create a Docker Compose service from this GitHub repository.
 2. In the service's environment settings, set `ADMIN_EMAIL` to the owner's email address and `ADMIN_PASSWORD` to a private password of 12 to 200 characters.
 3. Deploy using `docker-compose.yml`. The first startup creates the owner account and stores a salted password hash in the persistent data volume.
-4. In **Domains**, route your domain to Compose service `portfolio`, container port `8002`, over HTTP inside the Docker network. Redeploy after changing these settings. Sign in at `/admin.html` after the app starts.
+4. In **Domains**, route your domain to Compose service `portfolio`, container port `3000`, over HTTP inside the Docker network. Redeploy after changing these settings. Sign in at `/admin.html` after the app starts.
 
 The `portfolio_data_clean` and `portfolio_uploads_clean` named volumes preserve accounts, store data, and uploaded files across redeployments. Startup seeding applies only when there is no owner account. After successful setup, you can remove the password from the deployment environment and redeploy with the same volumes.
 
