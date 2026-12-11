@@ -13,17 +13,17 @@ npm start
 
 Then open:
 
-- Portfolio: <http://localhost:8000>
-- Market: <http://localhost:8000/shop.html>
-- JZ Academy: <http://localhost:8000/streams.html>
-- Owner dashboard: <http://localhost:8000/admin.html>
-- Business operations: <http://localhost:8000/operations.html>
-- Team access: <http://localhost:8000/team.html>
+- Portfolio: <http://localhost:3000>
+- Market: <http://localhost:3000/shop.html>
+- JZ Academy: <http://localhost:3000/streams.html>
+- Owner dashboard: <http://localhost:3000/admin.html>
+- Business operations: <http://localhost:3000/operations.html>
+- Team access: <http://localhost:3000/team.html>
 
 You can also use the launcher:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\server.ps1 -Port 8000 -AdminPassword 'choose-a-private-password'
+powershell -ExecutionPolicy Bypass -File .\server.ps1 -Port 3000 -AdminPassword 'choose-a-private-password'
 ```
 
 The password prompt hides the value while you type. There is no default admin password.
@@ -35,7 +35,7 @@ The password prompt hides the value while you type. There is no default admin pa
 3. Set the public HTTPS `APP_URL`, a unique `ADMIN_PASSWORD`, and two different random signing secrets of at least 32 characters.
 4. Add Stripe and Resend credentials when card payments and transactional email are required. Each integration must be configured as a complete key pair.
 5. Deploy using `docker-compose.yml`.
-6. In the Domains tab, add the HTTPS domain for the `portfolio` service on port `8000`.
+6. In the Domains tab, add the HTTPS domain for the `portfolio` service on port `3000`.
 7. In Stripe, send `checkout.session.completed` webhooks to `https://your-domain/api/payments/stripe/webhook`.
 
 The data, uploads, and backup named volumes preserve business records and media across redeployments. Automated full snapshots use `BACKUP_INTERVAL_HOURS` and remove snapshots older than `BACKUP_RETENTION_DAYS`. Run `npm run seed:admin` whenever the owner password needs to be reset.

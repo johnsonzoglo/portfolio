@@ -1,5 +1,5 @@
 param(
-  [int]$Port = 8000,
+  [int]$Port = 3000,
   [string]$AdminPassword = ''
 )
 

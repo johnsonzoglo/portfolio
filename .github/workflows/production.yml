@@ -24,7 +24,7 @@ jobs:
       - name: Smoke-test hardened container
         shell: bash
         run: |
-          docker run --detach --name jz-platform-test --publish 18000:8000 \
+          docker run --detach --name jz-platform-test --publish 18000:3000 \
             --env APP_URL=https://example.com \
             --env ADMIN_PASSWORD='CI-owner-password-2026!' \
             --env SESSION_SECRET='ci-session-secret-0123456789-abcdefghijk' \

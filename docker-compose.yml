@@ -15,7 +15,7 @@ services:
     environment:
       NODE_ENV: development
       HOST: 0.0.0.0
-      PORT: 8000
+      PORT: 3000
       APP_URL: ${APP_URL:?Set the public HTTPS APP_URL in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set a unique ADMIN_PASSWORD in .env}
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
@@ -28,7 +28,7 @@ services:
       BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
     expose:
-      - "8000"
+      - "3000"
     volumes:
       - portfolio_data_clean:/app/data
       - portfolio_uploads_clean:/app/assets/uploads
@@ -40,7 +40,7 @@ services:
         - CMD
         - node
         - -e
-        - const http=require('http');const req=http.get('http://127.0.0.1:8000/api/health',res=>{if(res.statusCode!==200){process.exit(1)}else{process.exit(0)}});req.on('error',()=>process.exit(1));req.setTimeout(5000,()=>{req.destroy();process.exit(1)});
+        - const http=require('http');const req=http.get('http://127.0.0.1:3000/api/health',res=>{if(res.statusCode!==200){process.exit(1)}else{process.exit(0)}});req.on('error',()=>process.exit(1));req.setTimeout(5000,()=>{req.destroy();process.exit(1)});
       interval: 30s
       timeout: 5s
       retries: 3

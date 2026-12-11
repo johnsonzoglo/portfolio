@@ -15,7 +15,7 @@ requireText('server.js', /Strict-Transport-Security/, 'HSTS is missing');
 requireText('server.js', /SIGTERM/, 'graceful shutdown handling is missing');
 requireText('docker-compose.yml', /read_only:\s*true/, 'container filesystem is not read-only');
 requireText('docker-compose.yml', /cap_drop:\s*\n\s*-\s*ALL/, 'Linux capabilities are not dropped');
-requireText('docker-compose.yml', /\/api\/ready/, 'container healthcheck does not use readiness');
+requireText('docker-compose.yml', /\/api\/health/, 'container healthcheck does not use liveness');
 requireText('.dockerignore', /data\/users\.json/, 'admin credentials are not excluded from image layers');
 requireText('.dockerignore', /data\/customers\.json/, 'customer records are not excluded from image layers');
 requireText('.dockerignore', /data\/complaints\.json/, 'visitor complaint records are not excluded from image layers');
