@@ -201,6 +201,13 @@
       <template id="academyTemplate">
         <div class="admin-tool-surface academy-admin-page">
           <p id="academyAdminStatus" role="status">Loading courses…</p>
+          <section class="academy-editor-card academy-request-inbox" aria-labelledby="academyRequestsTitle">
+            <header>
+              <div><h2 id="academyRequestsTitle">Lesson purchase requests</h2><p id="academyRequestsStatus" role="status">Loading requests…</p></div>
+              <button id="refreshAcademyRequests" type="button" class="academy-control">Refresh</button>
+            </header>
+            <ul id="academyRequestList"></ul>
+          </section>
           <div class="academy-editor-layout" id="academyEditor" hidden>
           <section class="academy-editor-card" aria-labelledby="courseListTitle">
           <h2 id="courseListTitle">Courses</h2>

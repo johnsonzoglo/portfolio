@@ -58,7 +58,7 @@ Online card payments, transactional email, delivery pricing, tax, customer accou
 
 The Academy runs on the same site as the portfolio and Market. Start a course from `/learn.html`. The three starter courses include free and paid video lessons. Lesson progress and notes are saved in the browser.
 
-Owners and managers can upload MP4 or WebM lesson videos up to 100 MB from **Academy courses**, set each lesson to free or paid, and publish the course. Paid prices are in USD. Learners request payment details by email. After confirming payment, an admin can create a learner access code on the saved lesson and share it with the learner. Entering the code unlocks that lesson in the current browser session. Paid video files are served through the protected lesson endpoint.
+Owners and managers can upload MP4 or WebM lesson videos up to 100 MB from **Academy courses**, set each lesson to free or paid, and publish the course. Paid prices are in USD. Learners request payment details through the paid lesson page. Owners and managers review requests under **Academy courses → Lesson purchase requests** and reply using the learner's email address. After confirming payment, an admin can create a learner access code on the saved lesson and share it with the learner. Entering the code unlocks that lesson in the current browser session. Paid video files are served through the protected lesson endpoint.
 
 The data volume preserves course edits, access codes, and uploaded lesson videos. Starter videos are bundled with the app.
 

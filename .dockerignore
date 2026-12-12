@@ -14,4 +14,5 @@ data/users.json.*.tmp
 data/academy.json
 data/academy.json.*.tmp
 data/academy-videos
+data/academy-purchase-requests.json*
 data/portfolio-media

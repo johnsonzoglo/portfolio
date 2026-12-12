@@ -15,7 +15,7 @@ const cartFooter = document.querySelector('#cartFooter');
 const notice = document.querySelector('#marketNotice');
 const noticeText = document.querySelector('#marketNoticeText');
 const cartStatus = document.querySelector('#cartStatus');
-const pageRegions = document.querySelectorAll('.shop-header, .shop-page > .social-rail, .shop-page > main');
+const pageRegions = document.querySelectorAll('.shop-header, .shop-page > main');
 const cartKey = 'jz-market-cart';
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
 

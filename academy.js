@@ -1,4 +1,15 @@
 const catalog = document.querySelector('#academyCourses');
+const library = document.querySelector('#lessons');
+const libraryTitle = document.querySelector('#lesson-title');
+const libraryDescription = document.querySelector('#libraryDescription');
+const libraryEmpty = document.querySelector('#academyEmpty');
+const search = document.querySelector('#academySearch');
+const topic = document.querySelector('#academyTopic');
+const accessFilter = document.querySelector('#academyFilter');
+const exploreLink = document.querySelector('#academyExploreLink');
+const learningLink = document.querySelector('#academyLearningLink');
+const resetFilters = document.querySelector('#academyReset');
+const browseCourses = document.querySelector('#academyBrowse');
 const statusMessage = document.querySelector('#academyStatus');
 const cardTemplate = document.querySelector('#academyCard');
 const workspace = document.querySelector('#learningSpace');
@@ -17,6 +28,8 @@ const player = document.querySelector('#academyPlayer');
 const accessPanel = document.querySelector('#academyAccess');
 const accessPrice = document.querySelector('#academyPrice');
 const purchase = document.querySelector('#academyPurchase');
+const purchaseForm = document.querySelector('#academyPurchaseForm');
+const purchaseStatus = document.querySelector('#academyPurchaseStatus');
 const unlockForm = document.querySelector('#academyUnlockForm');
 const accessStatus = document.querySelector('#academyAccessStatus');
 const notesPanel = document.querySelector('#academyNotes');
@@ -24,6 +37,7 @@ const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: '
 const storageKey = 'jz-academy-learning';
 
 let courses = [];
+let catalogLoaded = false;
 let activeCourse;
 let lessonIndex = 0;
 let learning = {};
@@ -48,22 +62,53 @@ function persist() {
 }
 
 function renderCatalog() {
-  const existing = new Map([...catalog.children].map(card => [card.dataset.course, card]));
-  for (const [index, course] of courses.entries()) {
-    const card = existing.get(course.id) || cardTemplate.content.firstElementChild.cloneNode(true);
+  if (!catalogLoaded) return;
+  const myLearning = location.hash === '#my-learning';
+  const query = search.value.trim().toLowerCase();
+  const started = courses.filter(course => courseState(course).lastLesson);
+  const available = myLearning ? started : courses;
+  const matches = available.filter(course => {
+    const text = [course.title, course.topic, course.description].join(' ').toLowerCase();
+    return text.includes(query) && (!topic.value || course.topic === topic.value)
+      && (!accessFilter.value || course.lessons.some(lesson => lesson.access === accessFilter.value));
+  });
+  const cards = matches.map(course => {
+    const card = cardTemplate.content.firstElementChild.cloneNode(true);
     const state = courseState(course);
-    card.dataset.course = course.id;
+    const completed = course.lessons.filter(lesson => state.completed.includes(lesson.id)).length;
     card.href = `#course/${course.id}`;
-    card.querySelector('.academy-course-icon').textContent = ['</>', '◉', '▶'][index % 3];
+    card.querySelector('.academy-course-cover').dataset.cover = course.id;
     const paid = course.lessons.filter(lesson => lesson.access === 'paid').length;
     const free = course.lessons.length - paid;
-    const accessSummary = [free ? `${free} free` : '', paid ? `${paid} paid` : ''].filter(Boolean).join(' · ');
-    card.querySelector('.overline').textContent = `${course.topic} · ${accessSummary}`;
-    card.querySelector('h3').textContent = course.title;
+    const tags = card.querySelector('.academy-course-tags');
+    for (const [access, count] of [['free', free], ['paid', paid]]) {
+      if (!count) continue;
+      const badge = document.createElement('span');
+      badge.dataset.access = access;
+      badge.textContent = `${count} ${access}`;
+      tags.append(badge);
+    }
+    card.querySelector('.academy-course-topic').textContent = course.topic;
+    card.querySelector('h2').textContent = course.title;
     card.querySelector('.academy-course-description').textContent = course.description;
-    card.querySelector('.academy-course-action').textContent = state.lastLesson ? 'Continue course ↗' : 'Start course ↗';
-    if (!existing.has(course.id)) catalog.append(card);
-  }
+    card.querySelector('.academy-course-progress').textContent = state.lastLesson
+      ? `${completed} of ${course.lessons.length} complete`
+      : `${course.lessons.length} ${course.lessons.length === 1 ? 'lesson' : 'lessons'}`;
+    card.querySelector('.academy-course-action').textContent = state.lastLesson ? 'Continue →' : 'View course →';
+    return card;
+  });
+  catalog.replaceChildren(...cards);
+  statusMessage.textContent = `${matches.length} ${matches.length === 1 ? 'course' : 'courses'}`;
+  libraryEmpty.hidden = matches.length > 0;
+  if (matches.length) return;
+  const filtering = Boolean(query || topic.value || accessFilter.value);
+  const noStarts = myLearning && !started.length;
+  document.querySelector('#academyEmptyTitle').textContent = noStarts ? 'Your courses will appear here' : 'No courses found';
+  document.querySelector('#academyEmptyText').textContent = noStarts
+    ? 'Open a course to start tracking your progress on this device.'
+    : filtering ? 'Try another search or clear the filters.' : 'Courses will appear here when they are published.';
+  resetFilters.hidden = !filtering;
+  browseCourses.hidden = !noStarts;
 }
 
 function lessonEndpoint(course, lesson, action) {
@@ -128,7 +173,10 @@ function renderLesson() {
   accessStatus.textContent = '';
   unlockForm.reset();
   accessPrice.textContent = locked ? `${currency.format(lesson.price)} for this lesson. Request payment details or enter the code you already have.` : '';
-  purchase.href = `mailto:hello@johnsonzoglo.com?subject=${encodeURIComponent(`JZ Academy lesson: ${lesson.title}`)}&body=${encodeURIComponent(`I would like payment details for “${lesson.title}” in “${activeCourse.title}” (${currency.format(lesson.price)}).`)}`;
+  purchaseForm.hidden = true;
+  purchaseForm.reset();
+  purchaseStatus.textContent = '';
+  purchase.setAttribute('aria-expanded', 'false');
   renderLessonVideo(lesson, grant);
   notesPanel.hidden = locked;
   notes.value = state.notes[lesson.id] || '';
@@ -165,7 +213,7 @@ function renderProgress() {
   }));
 }
 
-function openCourse() {
+function openCourse(focusLibrary = false) {
   const olderLessonLinks = {
     '#first-web-page': 'first-web-page',
     '#window-light': 'window-portrait',
@@ -173,21 +221,33 @@ function openCourse() {
   };
   if (olderLessonLinks[location.hash]) history.replaceState(null, '', `#course/${olderLessonLinks[location.hash]}`);
   const [, courseId, lessonId] = location.hash.split('/');
-  if (!location.hash.startsWith('#course/')) {
-    if (location.hash !== '#learningSpace') {
-      player.querySelector('video')?.pause();
-      workspace.hidden = true;
+  const course = location.hash.startsWith('#course/') ? courses.find(item => item.id === courseId) : null;
+  const myLearning = location.hash === '#my-learning';
+  const currentLink = myLearning ? learningLink : exploreLink;
+  const otherLink = myLearning ? exploreLink : learningLink;
+  currentLink.setAttribute('aria-current', 'page');
+  otherLink.removeAttribute('aria-current');
+  if (!course?.lessons.length) {
+    player.querySelector('video')?.pause();
+    workspace.hidden = true;
+    library.hidden = false;
+    libraryTitle.textContent = myLearning ? 'My learning' : 'Explore courses';
+    libraryDescription.textContent = myLearning
+      ? 'Pick up where you left off on this device.'
+      : 'Practical video lessons in web design, photography, and content creation.';
+    renderCatalog();
+    if (focusLibrary) {
+      libraryTitle.focus({ preventScroll: true });
+      library.scrollIntoView({ block: 'start' });
     }
     return;
   }
-  const course = courses.find(item => item.id === courseId);
-  if (!course?.lessons.length) return;
   activeCourse = course;
   const state = courseState(course);
   lessonIndex = Math.max(0, course.lessons.findIndex(lesson => lesson.id === (lessonId || state.lastLesson)));
   state.lastLesson = course.lessons[lessonIndex].id;
   persist();
-  renderCatalog();
+  library.hidden = true;
   workspace.hidden = false;
   renderLesson();
   (lessonId ? lessonTitle : workspaceTitle).focus({ preventScroll: true });
@@ -210,6 +270,42 @@ complete.addEventListener('click', () => {
 notes.addEventListener('input', () => {
   courseState(activeCourse).notes[activeCourse.lessons[lessonIndex].id] = notes.value;
   persist();
+});
+
+purchase.addEventListener('click', () => {
+  purchaseForm.hidden = !purchaseForm.hidden;
+  purchase.setAttribute('aria-expanded', String(!purchaseForm.hidden));
+  if (!purchaseForm.hidden) purchaseForm.elements.name.focus();
+});
+
+purchaseForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const course = activeCourse;
+  const lesson = course.lessons[lessonIndex];
+  const isCurrent = () => activeCourse?.id === course.id && activeCourse.lessons[lessonIndex]?.id === lesson.id;
+  const button = purchaseForm.querySelector('[type=submit]');
+  button.disabled = true;
+  purchaseStatus.textContent = 'Sending request…';
+  try {
+    const response = await fetch(lessonEndpoint(course, lesson, 'purchase-request'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.fromEntries(new FormData(purchaseForm)))
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Could not submit your request.');
+    if (isCurrent()) {
+      purchaseForm.reset();
+      purchaseForm.hidden = true;
+      purchase.setAttribute('aria-expanded', 'false');
+      purchase.focus();
+      purchaseStatus.textContent = 'Request received. The Academy team can follow up using your email.';
+    }
+  } catch (error) {
+    if (isCurrent()) purchaseStatus.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
 });
 unlockForm.addEventListener('submit', async event => {
   event.preventDefault();
@@ -236,7 +332,17 @@ unlockForm.addEventListener('submit', async event => {
   }
 });
 
-window.addEventListener('hashchange', openCourse);
+window.addEventListener('hashchange', () => openCourse(true));
+search.addEventListener('input', renderCatalog);
+topic.addEventListener('change', renderCatalog);
+accessFilter.addEventListener('change', renderCatalog);
+resetFilters.addEventListener('click', () => {
+  search.value = '';
+  topic.value = '';
+  accessFilter.value = '';
+  renderCatalog();
+  search.focus();
+});
 
 fetch('/api/academy/courses')
   .then(response => {
@@ -245,8 +351,10 @@ fetch('/api/academy/courses')
   })
   .then(items => {
     courses = items;
-    statusMessage.textContent = courses.length ? '' : 'Courses will appear here when they are published.';
-    renderCatalog();
+    catalogLoaded = true;
+    for (const value of [...new Set(courses.map(course => course.topic).filter(Boolean))].sort()) {
+      topic.add(new Option(value, value));
+    }
     openCourse();
   })
   .catch(() => {

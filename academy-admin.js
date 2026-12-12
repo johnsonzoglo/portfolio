@@ -8,8 +8,92 @@ export default async function mountAcademyAdmin(root, request) {
   const saveStatus = root.querySelector('#courseSaveStatus');
   const addLessonButton = root.querySelector('#addCourseLesson');
   const route = '/api/admin/academy/courses';
+  const requestRoute = '/api/admin/academy/purchase-requests';
+  const requestList = root.querySelector('#academyRequestList');
+  const requestStatus = root.querySelector('#academyRequestsStatus');
+  const refreshRequests = root.querySelector('#refreshAcademyRequests');
+  const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
   let courses = [];
   let selectedId = null;
+
+  function renderRequests(requests) {
+    const pending = requests.filter(item => item.status === 'pending').length;
+    requestStatus.textContent = requests.length ? `${pending} pending` : 'No purchase requests yet.';
+    const sorted = [...requests].sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending'));
+    requestList.replaceChildren(...sorted.map(item => {
+      const row = document.createElement('li');
+      const details = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = item.lessonTitle;
+      const context = document.createElement('small');
+      context.textContent = `${item.courseTitle} · ${currency.format(item.price)} · ${item.id.slice(0, 8).toUpperCase()}`;
+      const buyer = document.createElement('small');
+      buyer.textContent = `${item.name} · ${item.email}`;
+      const date = document.createElement('time');
+      date.dateTime = item.createdAt;
+      date.textContent = new Date(item.createdAt).toLocaleDateString();
+      details.append(title, context, buyer, date);
+
+      const actions = document.createElement('div');
+      actions.className = 'academy-request-actions';
+      const reply = document.createElement('a');
+      reply.className = 'academy-control';
+      reply.textContent = 'Reply by email';
+      reply.href = `mailto:${encodeURIComponent(item.email).replace('%40', '@')}?subject=${encodeURIComponent(`JZ Academy — ${item.lessonTitle}`)}`;
+      actions.append(reply);
+      const course = courses.find(entry => entry.id === item.courseId);
+      if (course?.lessons.some(lesson => lesson.id === item.lessonId)) {
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'academy-control';
+        edit.textContent = 'Open lesson';
+        edit.addEventListener('click', () => {
+          if (selectedId !== course.id) selectCourse(course);
+          const lesson = [...fields.children].find(field => field.dataset.id === item.lessonId);
+          lesson?.scrollIntoView({ block: 'center' });
+          lesson?.querySelector('input')?.focus({ preventScroll: true });
+        });
+        actions.append(edit);
+      }
+      if (item.status === 'pending') {
+        const handled = document.createElement('button');
+        handled.type = 'button';
+        handled.className = 'academy-control';
+        handled.textContent = 'Mark handled';
+        handled.addEventListener('click', async () => {
+          handled.disabled = true;
+          try {
+            await request(`${requestRoute}/${item.id}`, { method: 'PATCH' });
+            await loadRequests();
+          } catch (error) {
+            requestStatus.textContent = error.message;
+            handled.disabled = false;
+          }
+        });
+        actions.append(handled);
+      } else {
+        const status = document.createElement('span');
+        status.className = 'academy-request-handled';
+        status.textContent = 'Handled';
+        actions.append(status);
+      }
+      row.append(details, actions);
+      return row;
+    }));
+  }
+
+  async function loadRequests() {
+    refreshRequests.disabled = true;
+    try {
+      renderRequests(await request(requestRoute));
+    } catch (error) {
+      requestStatus.textContent = error.message;
+    } finally {
+      refreshRequests.disabled = false;
+    }
+  }
+
+  refreshRequests.addEventListener('click', loadRequests);
 
   function updateLessonLabels() {
     [...fields.children].forEach((field, index) => { field.querySelector('legend').textContent = `Lesson ${index + 1}`; });
@@ -181,4 +265,5 @@ export default async function mountAcademyAdmin(root, request) {
   selectCourse(courses[0]);
   editor.hidden = false;
   statusMessage.hidden = true;
+  await loadRequests();
 }

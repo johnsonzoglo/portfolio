@@ -12,6 +12,7 @@ const USERS_FILE = path.join(DATA, 'users.json');
 const STREAMS_FILE = path.join(DATA, 'streams.json');
 const PORTFOLIO_MEDIA = path.join(DATA, 'portfolio-media');
 const ACADEMY_VIDEOS = path.join(DATA, 'academy-videos');
+const ACADEMY_REQUESTS = path.join(DATA, 'academy-purchase-requests.json');
 const ADMIN_SECTION_REDIRECTS = new Map([
   ['/portfolio-admin.html', 'portfolio'],
   ['/academy-admin.html', 'academy'],
@@ -41,6 +42,7 @@ const sessions = new Map();
 const loginAttempts = new Map();
 const lessonGrants = new Map();
 let writeQueue = Promise.resolve();
+let academyRequestQueue = Promise.resolve();
 
 fs.mkdirSync(DATA, { recursive: true });
 fs.mkdirSync(UPLOADS, { recursive: true });
@@ -139,9 +141,32 @@ function academyCourseView(course, admin = false) {
   };
 }
 
-async function academyLesson(courseId, lessonId) {
-  const course = (await academy.list()).find(item => item.id === courseId && item.published);
-  return course?.lessons.find(lesson => lesson.id === lessonId);
+async function readAcademyRequests() {
+  try {
+    return JSON.parse(await fs.promises.readFile(ACADEMY_REQUESTS, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+function changeAcademyRequests(change) {
+  const operation = academyRequestQueue.then(async () => {
+    const requests = await readAcademyRequests();
+    const result = change(requests);
+    if (result.changed) {
+      const temporary = `${ACADEMY_REQUESTS}.tmp`;
+      try {
+        await fs.promises.writeFile(temporary, JSON.stringify(requests, null, 2), { mode: 0o600 });
+        await fs.promises.rename(temporary, ACADEMY_REQUESTS);
+      } finally {
+        await fs.promises.rm(temporary, { force: true });
+      }
+    }
+    return result.value;
+  });
+  academyRequestQueue = operation.catch(() => {});
+  return operation;
 }
 
 function academyVideoPath(name) {
@@ -194,11 +219,40 @@ async function api(req,res,url) {
     const courses = await academy.list();
     return json(res, 200, courses.filter(course => course.published).map(course => academyCourseView(course)));
   }
-  const lessonRoute = url.pathname.match(/^\/api\/academy\/courses\/([\w-]+)\/lessons\/([\w-]+)\/(unlock|video)$/);
+  const lessonRoute = url.pathname.match(/^\/api\/academy\/courses\/([\w-]+)\/lessons\/([\w-]+)\/(purchase-request|unlock|video)$/);
   if (lessonRoute) {
     const [, courseId, lessonId, action] = lessonRoute;
-    const lesson = await academyLesson(courseId, lessonId);
+    const course = (await academy.list()).find(item => item.id === courseId && item.published);
+    const lesson = course?.lessons.find(item => item.id === lessonId);
     if (!lesson) return json(res, 404, { error: 'Lesson not found.' });
+    if (action === 'purchase-request' && req.method === 'POST') {
+      if (lesson.access !== 'paid') return json(res, 400, { error: 'This lesson is free.' });
+      let input;
+      try {
+        input = await body(req, 10_000);
+      } catch (error) {
+        if (error.message !== 'Invalid JSON') throw error;
+        return json(res, 400, { error: 'Enter your name and email to request this lesson.' });
+      }
+      const name = typeof input?.name === 'string' ? input.name.trim() : '';
+      const email = typeof input?.email === 'string' ? input.email.trim().toLowerCase() : '';
+      if (!name || name.length > 100 || email.length > 254 || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(email)) {
+        return json(res, 400, { error: 'Enter your name and a valid email address.' });
+      }
+      await changeAcademyRequests(requests => {
+        const existing = requests.find(item =>
+          item.courseId === courseId && item.lessonId === lessonId && item.email === email && item.status === 'pending'
+        );
+        if (existing) return { changed: false };
+        const record = {
+          id: crypto.randomUUID(), courseId, lessonId, courseTitle: course.title, lessonTitle: lesson.title,
+          price: lesson.price, name, email, status: 'pending', createdAt: new Date().toISOString()
+        };
+        requests.unshift(record);
+        return { changed: true };
+      });
+      return json(res, 202, { accepted: true });
+    }
     if (action === 'unlock' && req.method === 'POST' && lesson.access === 'paid') {
       const { code } = await body(req, 10000);
       const hash = crypto.createHash('sha256').update(clean(code, 100)).digest('hex');
@@ -270,6 +324,19 @@ async function api(req,res,url) {
   }
   if (url.pathname.startsWith('/api/admin/academy/')) {
     if (!['owner', 'manager'].includes(session.user.role)) return json(res, 403, { error: 'Academy editing requires owner or manager access.' });
+    if (req.method === 'GET' && url.pathname === '/api/admin/academy/purchase-requests') {
+      return json(res, 200, await readAcademyRequests());
+    }
+    const purchaseRequest = url.pathname.match(/^\/api\/admin\/academy\/purchase-requests\/([a-f0-9-]+)$/)?.[1];
+    if (req.method === 'PATCH' && purchaseRequest) {
+      const record = await changeAcademyRequests(requests => {
+        const item = requests.find(request => request.id === purchaseRequest);
+        if (!item || item.status === 'handled') return { changed: false, value: item };
+        item.status = 'handled';
+        return { changed: true, value: item };
+      });
+      return record ? json(res, 200, record) : json(res, 404, { error: 'Purchase request not found.' });
+    }
     const collection = url.pathname === '/api/admin/academy/courses';
     if (collection && req.method === 'GET') return json(res, 200, (await academy.list()).map(course => academyCourseView(course, true)));
     if (req.method === 'POST' && url.pathname === '/api/admin/academy/videos') {

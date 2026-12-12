@@ -1,1 +1,109 @@
-const cart=JSON.parse(localStorage.getItem('jz-market-cart')||'[]'),form=document.querySelector('#checkoutForm'),message=document.querySelector('#checkoutMessage');let products=[];const money=v=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(v),esc=v=>{const e=document.createElement('span');e.textContent=v;return e.innerHTML};function render(){const rows=cart.map(i=>({...i,product:products.find(p=>p.id===i.id)})).filter(r=>r.product);document.querySelector('#summaryItems').innerHTML=rows.map(r=>`<div class="summary-item"><div><h3>${esc(r.product.name)}</h3><p>Quantity ${r.quantity}</p></div><strong>${money(r.product.price*r.quantity)}</strong></div>`).join('');const itemCount=rows.reduce((sum,row)=>sum+row.quantity,0);document.querySelector('#summaryCount').textContent=`${itemCount} ${itemCount===1?"item":"items"}`;document.querySelector('#summaryTotal').textContent=money(rows.reduce((s,r)=>s+r.product.price*r.quantity,0));if(!rows.length){message.textContent='Your cart is empty.';form.querySelector('button').disabled=true}}form.addEventListener('submit',async e=>{e.preventDefault();message.textContent='';const button=form.querySelector('button');button.disabled=true;const data=new FormData(form);try{const response=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({customer:{name:data.get('name'),email:data.get('email'),phone:data.get('phone'),address:data.get('address'),note:data.get('note')},paymentMethod:data.get('paymentMethod'),deliveryZone:data.get('deliveryZone'),discountCode:data.get('discountCode'),items:cart.map(i=>({id:i.id,quantity:i.quantity}))})});const result=await response.json();if(!response.ok)throw new Error(result.error);localStorage.removeItem('jz-market-cart');form.style.display='none';document.querySelector('#orderNumber').textContent=result.orderNumber;document.querySelector('#orderSuccess').classList.add('visible')}catch(error){message.textContent=error.message;button.disabled=false}});Promise.all([fetch('/api/products').then(r=>r.json()),fetch('/api/store-settings').then(r=>r.json())]).then(([productData,settings])=>{products=productData;document.querySelector('#deliveryZone').innerHTML=settings.deliveryZones.map(z=>`<option value="${esc(z.id)}">${esc(z.name)} — ${money(z.fee)}</option>`).join('');render()}).catch(()=>message.textContent='Could not load your order. Please return to the shop.');
+const form = document.querySelector('#checkoutForm');
+const submit = form.querySelector('[type=submit]');
+const message = document.querySelector('#checkoutMessage');
+const summaryItems = document.querySelector('#summaryItems');
+const cartKey = 'jz-market-cart';
+const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+let cart = [];
+
+try {
+  const stored = JSON.parse(localStorage.getItem(cartKey) || '[]');
+  if (Array.isArray(stored)) cart = stored.filter(item => typeof item?.id === 'string' && Number.isInteger(item.quantity) && item.quantity > 0);
+} catch {
+  // An invalid browser cart is treated as empty.
+}
+
+async function readJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Could not load ${url}.`);
+  return response.json();
+}
+
+function renderOrder(products) {
+  const rows = cart.flatMap(item => {
+    const product = products.find(entry => entry.id === item?.id);
+    return product ? [{ ...item, product }] : [];
+  });
+  cart = rows.map(({ id, quantity }) => ({ id, quantity }));
+  summaryItems.replaceChildren(...rows.map(({ product, quantity }) => {
+    const row = document.createElement('div');
+    row.className = 'summary-item';
+    const details = document.createElement('div');
+    details.className = 'summary-product';
+    const thumb = document.createElement('span');
+    thumb.className = 'summary-thumb';
+    thumb.setAttribute('aria-hidden', 'true');
+    thumb.textContent = product.name.slice(0, 2).toUpperCase();
+    if (product.image) {
+      const image = document.createElement('img');
+      image.alt = '';
+      image.addEventListener('error', () => image.remove(), { once: true });
+      image.addEventListener('load', () => thumb.replaceChildren(image), { once: true });
+      image.src = product.image;
+    }
+    const text = document.createElement('div');
+    const name = document.createElement('h3');
+    name.textContent = product.name;
+    const quantityText = document.createElement('p');
+    quantityText.textContent = `Quantity ${quantity}`;
+    text.append(name, quantityText);
+    details.append(thumb, text);
+    const price = document.createElement('strong');
+    price.textContent = currency.format(product.price * quantity);
+    row.append(details, price);
+    return row;
+  }));
+
+  const count = rows.reduce((sum, row) => sum + row.quantity, 0);
+  document.querySelector('#summaryCount').textContent = `${count} ${count === 1 ? 'item' : 'items'}`;
+  document.querySelector('#summaryTotal').textContent = currency.format(
+    rows.reduce((sum, row) => sum + row.product.price * row.quantity, 0)
+  );
+  message.textContent = rows.length ? '' : 'Your cart is empty.';
+  submit.disabled = rows.length === 0;
+}
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (submit.disabled) return;
+  message.textContent = '';
+  submit.disabled = true;
+  const data = new FormData(form);
+  try {
+    const response = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customer: {
+          name: data.get('name'),
+          email: data.get('email'),
+          phone: data.get('phone'),
+          address: data.get('address'),
+          note: data.get('note')
+        },
+        paymentMethod: data.get('paymentMethod'),
+        deliveryZone: data.get('deliveryZone'),
+        discountCode: data.get('discountCode'),
+        items: cart.map(({ id, quantity }) => ({ id, quantity }))
+      })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    form.hidden = true;
+    document.querySelector('#orderNumber').textContent = result.orderNumber;
+    document.querySelector('#orderSuccess').classList.add('visible');
+    try { localStorage.removeItem(cartKey); } catch {}
+  } catch (error) {
+    message.textContent = error.message || 'Could not submit your order request.';
+    submit.disabled = false;
+  }
+});
+
+Promise.all([readJson('/api/products'), readJson('/api/store-settings')])
+  .then(([products, settings]) => {
+    document.querySelector('#deliveryZone').replaceChildren(...settings.deliveryZones.map(zone =>
+      new Option(`${zone.name} — ${currency.format(zone.fee)}`, zone.id)
+    ));
+    renderOrder(products);
+  })
+  .catch(() => { message.textContent = 'Could not load your order. Please return to the shop.'; });
