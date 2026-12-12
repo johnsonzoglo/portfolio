@@ -7,7 +7,7 @@ services:
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
-      PORT: 3000
+      PORT: "8000"
       ADMIN_EMAIL: "${ADMIN_EMAIL:-}"
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
       PUBLIC_BASE_URL: "${PUBLIC_BASE_URL:-}"
@@ -17,7 +17,7 @@ services:
       STRIPE_SECRET_KEY: "${STRIPE_SECRET_KEY:-}"
       STRIPE_WEBHOOK_SECRET: "${STRIPE_WEBHOOK_SECRET:-}"
     expose:
-      - "3000"
+      - "8000"
     volumes:
       - portfolio_data_clean:/app/data
       - portfolio_uploads_clean:/app/assets/uploads

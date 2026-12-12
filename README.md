@@ -34,7 +34,7 @@ The password prompt hides the value while you type. There is no default admin pa
 1. Create a Docker Compose service from this GitHub repository.
 2. In the service's environment settings, set `ADMIN_EMAIL` to the owner's email address and `ADMIN_PASSWORD` to a private password of 12 to 200 characters.
 3. Deploy using `docker-compose.yml`. The first startup creates the owner account and stores a salted password hash in the persistent data volume.
-4. In **Domains**, route your domain to Compose service `portfolio`, container port `3000`, over HTTP inside the Docker network. Redeploy after changing these settings. Sign in at `/admin.html` after the app starts.
+4. In **Domains**, route your domain to Compose service `portfolio`, container port `8000`, over HTTP inside the Docker network. Update the container port in any existing domain entry and redeploy. Sign in at `/admin.html` after the app starts.
 
 The `portfolio_data_clean` and `portfolio_uploads_clean` named volumes preserve accounts, store data, and uploaded files across redeployments. Startup seeding applies only when there is no owner account. After successful setup, you can remove the password from the deployment environment and redeploy with the same volumes.
 
