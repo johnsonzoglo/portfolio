@@ -42,6 +42,7 @@ function showDashboard(user){
   }
   mountAdminTool(activeView);
   loadAll();
+  void loadAlerts();
 }
 function showLogin(message = '') {
   token = '';
@@ -54,6 +55,7 @@ function showLogin(message = '') {
     panel.removeAttribute('aria-busy');
   }
   dashboard.classList.remove('visible');
+  for (const badge of $$('.sidebar .nav-item b')) badge.hidden = true;
   loginView.style.display = 'grid';
   $('#password').value = '';
   loginMessage.textContent = message;
@@ -94,7 +96,34 @@ async function loadAll(){
     }
   } finally { $('#refreshData').classList.remove('loading'); }
 }
-function renderAll(){renderOverview();renderProducts();renderStreams();renderOrders();$('#newOrders').textContent=orders.filter(order=>order.status==='new').length;icons()}
+function renderAll(){renderOverview();renderProducts();renderStreams();renderOrders();void loadAlerts();icons()}
+
+let alertsLoading = false;
+async function loadAlerts() {
+  if (!token || document.hidden || alertsLoading) return;
+  const sessionToken = token;
+  alertsLoading = true;
+  try {
+    const totals = await api('/api/admin/alerts');
+    if (token !== sessionToken) return;
+    for (const [selector, count, label] of [
+      ['#newOrders', totals.orders, 'new orders'],
+      ['#newLessonRequests', totals.lessons, 'pending purchase requests'],
+      ['#unansweredChats', totals.chats, 'conversations awaiting reply']
+    ]) {
+      const badge = $(selector);
+      badge.hidden = !count;
+      badge.textContent = count || '';
+      badge.setAttribute('aria-label', count + ' ' + label);
+    }
+  } catch {
+    // Transient network failures retain the last successful counts.
+  } finally {
+    alertsLoading = false;
+  }
+}
+setInterval(loadAlerts, 10_000);
+document.addEventListener('visibilitychange', loadAlerts);
 
 function renderOverview(){
   const validOrders=orders.filter(order=>order.status!=='cancelled'),lowStock=products.filter(product=>product.stock<3);
@@ -175,6 +204,16 @@ function filteredOrders(){
 function renderOrders(){
   const visible=filteredOrders();$('#orderResultCount').textContent=plural(visible.length,'order');
   $('#ordersList').innerHTML=visible.length?visible.map(order=>`<article class="order-card"><div class="order-summary"><div><strong>${esc(order.number)}</strong><span>${date(order.createdAt)}</span></div><div><strong>${esc(order.customer.name)}</strong><span>${esc(order.customer.email)}</span></div><strong>${money(order.total)}</strong><select data-status="${esc(order.id)}" aria-label="Status for ${esc(order.number)}">${['new','confirmed','processing','ready','completed','cancelled'].map(status=>`<option value="${status}" ${status===order.status?'selected':''}>${status[0].toUpperCase()+status.slice(1)}</option>`).join('')}</select><button class="icon-button" data-expand="${esc(order.id)}" title="View order" aria-label="View ${esc(order.number)}"><i data-lucide="chevron-down"></i></button></div><div class="order-details"><div><h4>Delivery</h4><p>${esc(order.customer.address)}<br>${esc(order.customer.phone)}</p></div><div><h4>Items</h4><p>${order.items.map(item=>`${item.quantity} × ${esc(item.name)}`).join('<br>')}</p></div><div><h4>Payment</h4><p>${esc(order.paymentMethod)} · ${esc(order.paymentStatus)}${order.customer.note?`<br>${esc(order.customer.note)}`:''}</p></div></div></article>`).join(''):emptyState('shopping-bag','No orders found',orders.length?'Try a different search or status.':'Customer orders will appear here.');
+  for (const [index, card] of [...$('#ordersList').querySelectorAll('.order-card')].entries()) {
+    const { trackingPath } = visible[index];
+    if (!trackingPath?.startsWith('/order.html#')) continue;
+    const link = document.createElement('a');
+    link.href = trackingPath;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = 'Open customer tracking';
+    card.querySelector('.order-details > :last-child').append(link);
+  }
   icons();
 }
 
@@ -186,12 +225,16 @@ const viewMeta = {
   portfolio: ['Portfolio previews', 'Content'],
   academy: ['Academy courses', 'Content'],
   operations: ['Operations', 'Market'],
+  support: ['Customer chat', 'Support'],
+  updates: ['Site updates', 'Support'],
   team: ['Team access', 'Settings']
 };
 const adminTools = {
   portfolio: () => import('./portfolio-admin.js'),
   academy: () => import('./academy-admin.js'),
   operations: () => import('./operations.js'),
+  support: () => import('./support-admin.js').then(module => ({ default: module.mountInbox })),
+  updates: () => import('./support-admin.js').then(module => ({ default: module.mountUpdates })),
   team: () => import('./team.js')
 };
 const publicToolLinks = {

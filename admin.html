@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="academy.css">
   <link rel="stylesheet" href="portfolio-admin.css">
   <link rel="stylesheet" href="admin-workspace.css">
+  <link rel="stylesheet" href="support.css">
 </head>
 <body class="admin-page">
   <section class="admin-login" id="loginView">
@@ -54,15 +55,20 @@
         <section class="admin-nav-group" aria-labelledby="market-nav">
           <h2 id="market-nav">Market</h2>
           <a class="nav-item" href="#products" data-view="products"><i data-lucide="package" aria-hidden="true"></i><span>Products</span></a>
-          <a class="nav-item" href="#orders" data-view="orders"><i data-lucide="shopping-bag" aria-hidden="true"></i><span>Orders</span><b id="newOrders">0</b></a>
+          <a class="nav-item" href="#orders" data-view="orders"><i data-lucide="shopping-bag" aria-hidden="true"></i><span>Orders</span><b id="newOrders" hidden></b></a>
           <a class="nav-item" href="#operations" data-view="operations"><i data-lucide="chart-no-axes-combined" aria-hidden="true"></i><span>Operations</span></a>
           <a class="nav-item" href="shop.html" target="_blank" rel="noopener"><i data-lucide="external-link" aria-hidden="true"></i><span>View market<span class="nav-sr-only"> (opens in a new tab)</span></span></a>
         </section>
         <section class="admin-nav-group" aria-labelledby="content-nav">
           <h2 id="content-nav">Content</h2>
           <a class="nav-item" href="#portfolio" data-view="portfolio"><i data-lucide="images" aria-hidden="true"></i><span>Portfolio previews</span></a>
-          <a class="nav-item" href="#academy" data-view="academy"><i data-lucide="book-open" aria-hidden="true"></i><span>Academy courses</span></a>
+          <a class="nav-item" href="#academy" data-view="academy"><i data-lucide="book-open" aria-hidden="true"></i><span>Academy courses</span><b id="newLessonRequests" hidden></b></a>
           <a class="nav-item" href="#streams" data-view="streams"><i data-lucide="clapperboard" aria-hidden="true"></i><span>Streams</span></a>
+        </section>
+        <section class="admin-nav-group" aria-labelledby="support-nav">
+          <h2 id="support-nav">Support</h2>
+          <a class="nav-item" href="#support" data-view="support"><i data-lucide="messages-square" aria-hidden="true"></i><span>Customer chat</span><b id="unansweredChats" hidden></b></a>
+          <a class="nav-item" href="#updates" data-view="updates"><i data-lucide="megaphone" aria-hidden="true"></i><span>Site updates</span></a>
         </section>
         <section class="admin-nav-group" aria-labelledby="settings-nav">
           <h2 id="settings-nav">Access</h2>
@@ -275,6 +281,55 @@
           <section id="settings" class="ops-panel"><h2>Store settings</h2><form id="settingsForm"><div class="settings-grid"><label>Currency<input name="currency" maxlength="3"></label><label>Low-stock threshold<input name="lowStockThreshold" type="number" min="0"></label><label>Tax rate (%)<input name="taxRate" type="number" min="0" step="0.01"></label><label>Contact email<input name="contactEmail" type="email"></label><label>Contact phone<input name="contactPhone"></label></div><label>Bank-transfer instructions<textarea name="bankInstructions" rows="3"></textarea></label><label>Delivery zones <small>One per line: id | name | fee</small><textarea name="deliveryZones" rows="6"></textarea></label><p id="settingsMessage"></p><button class="primary">Save settings</button></form></section>
           <section id="audit" class="ops-panel"><h2>Activity history</h2><div id="auditList" class="data-list"></div></section>
           <section id="backup" class="ops-panel"><h2>Backup & recovery</h2><p>Download a complete copy of products, orders, settings, discounts, and activity.</p><button class="primary" id="downloadBackup">Download backup</button><label class="restore">Restore from backup<input id="restoreFile" type="file" accept="application/json"></label><p id="backupMessage"></p></section>
+        </div>
+      </template>
+
+      <section class="app-view admin-tool-view" id="supportView" aria-labelledby="viewTitle"></section>
+      <template id="supportTemplate">
+        <div class="support-admin support-inbox">
+          <section class="workspace-section support-queue" aria-label="Conversations">
+            <header class="section-heading"><div><h2>Inbox</h2><p data-queue-status role="status"></p></div><button class="secondary-button" type="button" data-refresh>Refresh</button></header>
+            <div class="support-queue-controls">
+              <label>Search<input type="search" data-search placeholder="Name, email or message"></label>
+              <label>Status<select data-filter><option value="all">All conversations</option><option value="waiting">Needs reply</option><option value="open">Open</option><option value="closed">Closed</option></select></label>
+            </div>
+            <div class="support-queue-list" data-conversations></div>
+          </section>
+          <section class="workspace-section support-detail" aria-label="Selected conversation">
+            <p class="support-empty" data-inbox-empty>Select a conversation to read and reply.</p>
+            <div data-thread hidden>
+              <header class="section-heading support-thread-header">
+                <div><h2 data-customer></h2><p data-customer-email></p></div>
+                <button class="secondary-button" type="button" data-close-thread></button>
+              </header>
+              <div class="support-transcript" role="log" aria-label="Conversation messages" tabindex="0"></div>
+              <form class="support-form">
+                <label>Reply<textarea name="message" rows="3" maxlength="2000" placeholder="Write a reply" required></textarea></label>
+                <button class="primary-button" type="submit">Send reply</button>
+              </form>
+              <p class="support-admin-status" role="status" data-thread-status></p>
+            </div>
+          </section>
+        </div>
+      </template>
+
+      <section class="app-view admin-tool-view" id="updatesView" aria-labelledby="viewTitle"></section>
+      <template id="updatesTemplate">
+        <div class="support-admin support-update-grid">
+          <section class="workspace-section">
+            <header class="section-heading"><div><h2>Announcements</h2><p>Published updates appear in the public Help &amp; updates widget.</p></div><button class="secondary-button" type="button" data-add-update>New update</button></header>
+            <div class="support-queue-list" data-update-list></div>
+          </section>
+          <section class="workspace-section">
+            <header class="section-heading"><h2 data-update-heading>New update</h2></header>
+            <form class="support-form support-update-form">
+              <label>Title<input name="title" maxlength="100" required></label>
+              <label>Message<textarea name="message" maxlength="2500" rows="7" required></textarea></label>
+              <label>Visibility<select name="visibility"><option value="draft">Draft</option><option value="published">Published</option></select></label>
+              <button class="primary-button" type="submit">Save update</button>
+              <p class="support-admin-status" role="status" data-update-status></p>
+            </form>
+          </section>
         </div>
       </template>
 

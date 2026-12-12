@@ -10,6 +10,8 @@
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1841852553167828" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="interface.css">
   <link rel="stylesheet" href="market-experience.css">
+  <link rel="stylesheet" href="support.css">
+  <script type="module" src="support-widget.js"></script>
 </head>
 <body class="public-page shop-page" id="top">
   <div class="grain" aria-hidden="true"></div>
@@ -30,6 +32,7 @@
             <img src="assets/johnson-zoglo-portrait.png" alt="" width="32" height="32">
             <span>JZ Academy</span><b aria-hidden="true">↗</b>
           </a>
+          <a href="order.html" class="btn">Track an order</a>
         </div>
       </div>
       <figure class="market-hero-art">
@@ -43,19 +46,24 @@
       <div><span class="market-promise-mark" aria-hidden="true">✦</span><strong>Personal support</strong><span>Talk directly with Johnson about your order.</span></div>
     </section>
     <section id="catalog" class="catalog shell" aria-labelledby="catalogTitle">
-      <div class="catalog-head"><h2 id="catalogTitle">Explore the collection</h2></div>
-      <div class="filters" role="group" aria-label="Filter products">
-        <button class="filter active" type="button" data-filter="all" aria-pressed="true"><span aria-hidden="true">✦</span> Everything</button>
-        <button class="filter" type="button" data-filter="phones" aria-pressed="false"><span aria-hidden="true">📱</span> Phones</button>
-        <button class="filter" type="button" data-filter="laptops" aria-pressed="false"><span aria-hidden="true">💻</span> Laptops</button>
-        <button class="filter" type="button" data-filter="games" aria-pressed="false"><span aria-hidden="true">🎮</span> Games</button>
-        <button class="filter" type="button" data-filter="cars" aria-pressed="false"><span aria-hidden="true">🚙</span> Cars</button>
-        <button class="filter" type="button" data-filter="gadgets" aria-pressed="false"><span aria-hidden="true">🎧</span> Gadgets</button>
-      </div>
-      <div class="market-tools">
-        <label>Search products <input id="marketSearch" type="search" placeholder="Try “camera” or “laptop”" autocomplete="off"></label>
-        <label>Sort by <select id="marketSort"><option value="default">Default</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="name">Name: A–Z</option></select></label>
+      <div class="catalog-head">
+        <h2 id="catalogTitle">Explore the collection</h2>
         <p id="resultCount" role="status"></p>
+      </div>
+      <div class="catalog-toolbar">
+        <div class="market-tools">
+          <label class="market-search"><span>Search products</span><input id="marketSearch" type="search" placeholder="Try camera, laptop, or games" autocomplete="off"></label>
+          <label><span>Sort by</span><select id="marketSort"><option value="default">Default</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="name">Name: A–Z</option></select></label>
+        </div>
+        <div class="filters" role="group" aria-label="Filter products">
+          <button class="filter active" type="button" data-filter="all" aria-pressed="true">All products</button>
+          <button class="filter" type="button" data-filter="phones" aria-pressed="false">Phones</button>
+          <button class="filter" type="button" data-filter="laptops" aria-pressed="false">Laptops</button>
+          <button class="filter" type="button" data-filter="games" aria-pressed="false">Games</button>
+          <button class="filter" type="button" data-filter="cars" aria-pressed="false">Cars</button>
+          <button class="filter" type="button" data-filter="gadgets" aria-pressed="false">Gadgets</button>
+          <button class="filter" type="button" data-filter="other" aria-pressed="false">Other</button>
+        </div>
       </div>
       <div class="product-grid" id="productGrid" aria-busy="true">
         <p class="catalog-message" role="status">Loading products…</p>
@@ -66,6 +74,23 @@
       <a href="https://discord.com/" target="_blank" rel="noreferrer">Discord ↗</a><a href="https://www.facebook.com/" target="_blank" rel="noreferrer">Facebook ↗</a><a href="https://www.tiktok.com/" target="_blank" rel="noreferrer">TikTok ↗</a><a href="https://www.instagram.com/" target="_blank" rel="noreferrer">Instagram ↗</a>
     </div><a href="#top">Back to top ↑</a></footer></div></section>
   </main>
+  <dialog class="market-product-dialog" id="marketProductDialog" aria-labelledby="marketProductTitle">
+    <div class="market-product-layout">
+      <button class="market-product-close" type="button" aria-label="Close product details" autofocus>×</button>
+      <div class="market-product-visual" data-product-visual></div>
+      <div class="market-product-detail">
+        <p class="market-product-category" data-product-category></p>
+        <h2 id="marketProductTitle"></h2>
+        <div class="market-product-meta"><strong data-product-price></strong><span class="stock-note" data-product-stock></span></div>
+        <div class="market-product-description" data-product-description></div>
+        <div class="market-card-actions">
+          <button class="add-cart" type="button" data-product-add></button>
+          <button class="market-card-details" type="button" data-product-cart hidden>View cart</button>
+        </div>
+        <p class="market-product-status" role="status"></p>
+      </div>
+    </div>
+  </dialog>
   <div class="market-notice" id="marketNotice" hidden><p id="marketNoticeText"></p><button id="viewCart" type="button">View cart →</button></div>
   <span class="market-visually-hidden" id="cartStatus" role="status"></span>
   <aside class="cart-drawer" id="cartDrawer" role="dialog" aria-modal="true" aria-labelledby="cartTitle" inert>

@@ -30,6 +30,8 @@ const accessPrice = document.querySelector('#academyPrice');
 const purchase = document.querySelector('#academyPurchase');
 const purchaseForm = document.querySelector('#academyPurchaseForm');
 const purchaseStatus = document.querySelector('#academyPurchaseStatus');
+const cardCheckout = document.querySelector('#academyCardCheckout');
+const recheckPayment = document.querySelector('#academyRecheckPayment');
 const unlockForm = document.querySelector('#academyUnlockForm');
 const accessStatus = document.querySelector('#academyAccessStatus');
 const notesPanel = document.querySelector('#academyNotes');
@@ -42,6 +44,8 @@ let activeCourse;
 let lessonIndex = 0;
 let learning = {};
 const grants = new Map();
+const accessChecks = new Map();
+const returningTo = new URLSearchParams(location.search).get('payment') === 'return' ? location.hash.split('?')[0] : '';
 
 try {
   learning = JSON.parse(localStorage.getItem(storageKey) || '{}') || {};
@@ -116,12 +120,7 @@ function lessonEndpoint(course, lesson, action) {
 }
 
 function lessonGrant(lesson) {
-  if (grants.has(lesson.id)) return grants.get(lesson.id);
-  try {
-    return JSON.parse(sessionStorage.getItem(`jz-lesson-${lesson.id}`) || 'null');
-  } catch {
-    return null;
-  }
+  return grants.get(activeCourse.id + '/' + lesson.id);
 }
 
 function renderLessonVideo(lesson, grant) {
@@ -141,18 +140,10 @@ function renderLessonVideo(lesson, grant) {
   video.playsInline = true;
   video.preload = 'metadata';
   video.setAttribute('aria-label', `${lesson.title} video`);
-  const source = lessonEndpoint(activeCourse, lesson, 'video');
-  video.src = grant ? `${source}?access=${encodeURIComponent(grant.token)}` : source;
+  video.src = lessonEndpoint(activeCourse, lesson, 'video');
   video.addEventListener('error', () => {
     if (player.firstElementChild !== video) return;
-    if (grant) {
-      grants.delete(lesson.id);
-      try { sessionStorage.removeItem(`jz-lesson-${lesson.id}`); } catch {}
-      renderLesson();
-      accessStatus.textContent = 'Video access expired or could not load. Enter your lesson code to try again.';
-    } else {
-      player.textContent = 'This lesson video could not load.';
-    }
+    player.textContent = 'This lesson video could not load. Refresh to try again.';
   }, { once: true });
   player.append(video);
   player.hidden = false;
@@ -170,6 +161,8 @@ function renderLesson() {
   lessonPosition.textContent = [`Lesson ${lessonIndex + 1} of ${total}`, accessLabel, lesson.duration].filter(Boolean).join(' · ');
   lessonContent.textContent = locked ? '' : (grant?.content || lesson.content || '');
   accessPanel.hidden = !locked;
+  cardCheckout.hidden = true;
+  recheckPayment.hidden = true;
   accessStatus.textContent = '';
   unlockForm.reset();
   accessPrice.textContent = locked ? `${currency.format(lesson.price)} for this lesson. Request payment details or enter the code you already have.` : '';
@@ -220,7 +213,8 @@ function openCourse(focusLibrary = false) {
     '#short-video': 'short-video'
   };
   if (olderLessonLinks[location.hash]) history.replaceState(null, '', `#course/${olderLessonLinks[location.hash]}`);
-  const [, courseId, lessonId] = location.hash.split('/');
+  const [courseHash, accessSearch] = location.hash.split('?');
+  const [, courseId, lessonId] = courseHash.split('/');
   const course = location.hash.startsWith('#course/') ? courses.find(item => item.id === courseId) : null;
   const myLearning = location.hash === '#my-learning';
   const currentLink = myLearning ? learningLink : exploreLink;
@@ -250,6 +244,13 @@ function openCourse(focusLibrary = false) {
   library.hidden = true;
   workspace.hidden = false;
   renderLesson();
+  const lesson = course.lessons[lessonIndex];
+  if (lesson.access === 'paid') {
+    const code = new URLSearchParams(accessSearch).get('access');
+    if (code) history.replaceState(null, '', courseHash);
+    const returning = returningTo === courseHash && new URLSearchParams(location.search).has('payment');
+    void loadPaidAccess(course, lesson, code ? 'unlock' : returning ? 'payment-return' : 'access', code && { code });
+  }
   (lessonId ? lessonTitle : workspaceTitle).focus({ preventScroll: true });
   workspace.scrollIntoView({ block: 'start' });
 }
@@ -314,19 +315,81 @@ unlockForm.addEventListener('submit', async event => {
   const button = unlockForm.querySelector('button');
   button.disabled = true;
   accessStatus.textContent = 'Checking code…';
+  await loadPaidAccess(course, lesson, 'unlock', { code: unlockForm.elements.code.value.trim() });
+  button.disabled = false;
+});
+
+function isCurrentLesson(course, lesson) {
+  return !workspace.hidden && activeCourse?.id === course.id && activeCourse.lessons[lessonIndex]?.id === lesson.id;
+}
+
+async function lessonRequest(course, lesson, action, input) {
+  const options = action === 'access' ? {} : {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input || {})
+  };
+  const response = await fetch(lessonEndpoint(course, lesson, action), options);
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Could not check lesson access.');
+  return result;
+}
+
+async function loadPaidAccess(course, lesson, action, input) {
+  const checkingPayment = action === 'payment-return';
+  const key = course.id + '/' + lesson.id;
+  const check = Symbol(key);
+  accessChecks.set(key, check);
+  if (checkingPayment) {
+    recheckPayment.hidden = true;
+    accessStatus.textContent = 'Checking your payment…';
+  }
   try {
-    const response = await fetch(lessonEndpoint(course, lesson, 'unlock'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: unlockForm.elements.code.value.trim() })
-    });
-    const grant = await response.json();
-    if (!response.ok) throw new Error(grant.error || 'Could not unlock the lesson.');
-    grants.set(lesson.id, grant);
-    try { sessionStorage.setItem(`jz-lesson-${lesson.id}`, JSON.stringify(grant)); } catch {}
-    if (activeCourse?.lessons[lessonIndex]?.id === lesson.id) renderLesson();
+    const result = await lessonRequest(course, lesson, action, input);
+    if (accessChecks.get(key) !== check) return;
+    if (result.granted) {
+      const alreadyUnlocked = grants.has(key);
+      grants.set(key, result);
+      if (isCurrentLesson(course, lesson)) {
+        if (checkingPayment) history.replaceState(null, '', location.pathname + location.hash);
+        if (!alreadyUnlocked) renderLesson();
+      }
+      return;
+    }
+    if (!isCurrentLesson(course, lesson)) return;
+    grants.delete(key);
+    if (checkingPayment) {
+      accessStatus.textContent = 'Payment is still unconfirmed. Check again, or open the access link from your receipt.';
+      recheckPayment.hidden = false;
+      return;
+    }
+    if (accessPanel.hidden) renderLesson();
+    cardCheckout.hidden = !result.checkout;
   } catch (error) {
-    if (activeCourse?.lessons[lessonIndex]?.id === lesson.id) accessStatus.textContent = error.message;
+    if (accessChecks.get(key) !== check || !isCurrentLesson(course, lesson)) return;
+    recheckPayment.hidden = !checkingPayment;
+    accessStatus.textContent = error.message;
+  }
+}
+
+recheckPayment.addEventListener('click', () => {
+  void loadPaidAccess(activeCourse, activeCourse.lessons[lessonIndex], 'payment-return');
+});
+
+cardCheckout.addEventListener('submit', async event => {
+  event.preventDefault();
+  const course = activeCourse;
+  const lesson = course.lessons[lessonIndex];
+  const button = cardCheckout.querySelector('button');
+  button.disabled = true;
+  accessStatus.textContent = 'Opening secure checkout…';
+  try {
+    const result = await lessonRequest(course, lesson, 'checkout', { email: cardCheckout.elements.email.value.trim() });
+    if (!isCurrentLesson(course, lesson)) return;
+    if (result.alreadyPaid) await loadPaidAccess(course, lesson, 'access');
+    else location.assign(result.url);
+  } catch (error) {
+    if (isCurrentLesson(course, lesson)) accessStatus.textContent = error.message;
   } finally {
     button.disabled = false;
   }

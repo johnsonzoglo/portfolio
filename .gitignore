@@ -4,6 +4,11 @@ data/academy.json
 data/academy.json.*.tmp
 data/academy-videos/
 data/academy-purchase-requests.json*
+data/support.json*
+data/lesson-payments.json*
+data/customer-outbox.json*
+data/customer-link-key
+data/market-order-journal.json*
 data/portfolio-media/
 assets/uploads/
 .env

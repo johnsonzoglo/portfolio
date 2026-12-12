@@ -15,15 +15,20 @@ const cartFooter = document.querySelector('#cartFooter');
 const notice = document.querySelector('#marketNotice');
 const noticeText = document.querySelector('#marketNoticeText');
 const cartStatus = document.querySelector('#cartStatus');
+const details = document.querySelector('#marketProductDialog');
+const detailAdd = details.querySelector('[data-product-add]');
+const detailCart = details.querySelector('[data-product-cart]');
+const detailStatus = details.querySelector('.market-product-status');
 const pageRegions = document.querySelectorAll('.shop-header, .shop-page > main');
 const cartKey = 'jz-market-cart';
-const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', trailingZeroDisplay: 'stripIfInteger' });
 
 let products = [];
 let loaded = false;
 let cart = readCart();
 let focusBeforeCart;
 let noticeTimer;
+let selectedProduct;
 const requestedCategory = new URLSearchParams(location.search).get('category');
 let currentFilter = filters.some(button => button.dataset.filter === requestedCategory) ? requestedCategory : 'all';
 
@@ -48,6 +53,71 @@ function esc(value) {
 const money = value => currency.format(value);
 
 function art(p){if(p.image)return `<div class="product-art product-image"><img loading="lazy" src="${esc(p.image)}" alt="${esc(p.name)}"></div>`;const a=p.art;if(a==='phone-apple'||a==='phone-galaxy')return `<div class="product-art phone-art ${a==='phone-apple'?'phone-apple':'phone-galaxy'}"><div class="market-device ${a==='phone-galaxy'?'square':''}"><i></i><b>${a==='phone-apple'?'PRO':'AI'}</b></div><span>${esc(p.condition)}</span></div>`;if(a==='laptop'||a==='thinkpad')return `<div class="product-art market-laptop-art ${a==='thinkpad'?'dark-laptop':''}"><div class="product-laptop"><b>${a==='thinkpad'?'WORK / PLAY':'CREATE.'}</b></div><span>${esc(p.condition)}</span></div>`;if(a==='game-fc'||a==='game-forza')return `<div class="product-art game-art ${a}"><div class="game-box"><small>JZ SELECT</small><b>${a==='game-fc'?'FC<br><i>26</i>':'FORZA<br><i>HORIZON 5</i>'}</b><span>READY TO PLAY</span></div></div>`;if(a==='car-sky'||a==='car-night')return `<div class="product-art market-car-art ${a}"><div class="product-car ${a==='car-night'?'luxury':''}"><i></i><b></b><b></b></div><span>${esc(p.condition)}</span></div>`;if(a==='camera')return `<div class="product-art camera-art"><div class="camera-shape"><i></i><b>4K</b></div><span>CREATE ANYWHERE</span></div>`;if(a==='mic')return `<div class="product-art mic-art"><div class="mic-shape"><i></i></div><span>SOUND LIKE A PRO</span></div>`;return `<div class="product-art generic-art"><b>${esc(p.category)}</b><span>JZ MARKET</span></div>`}
+
+function descriptionText(value) {
+  return String(value ?? '').replace(/\*\*([^*\n]+)\*\*/g, '$1')
+    .replace(/__([^_\n]+)__/g, '$1').replace(/^\s*#{1,6}\s+/gm, '').trim();
+}
+
+function descriptionBlocks(value) {
+  const content = descriptionText(value).replace(/(\b(?:key features|features|specifications):)\s*-\s+/gi, '$1\n- ');
+  const lines = content.includes('\n- ') ? content.replace(/\s+-\s+/g, '\n- ') : content;
+  const blocks = [];
+  let list;
+  for (const line of lines.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const bullet = line.trim().match(/^[-*•]\s+(.+)$/);
+    if (bullet) {
+      if (!list) {
+        list = document.createElement('ul');
+        blocks.push(list);
+      }
+      const row = document.createElement('li');
+      row.textContent = bullet[1];
+      list.append(row);
+    } else {
+      list = undefined;
+      const paragraph = document.createElement('p');
+      paragraph.textContent = line.trim();
+      blocks.push(paragraph);
+    }
+  }
+  return blocks;
+}
+
+function stockState(product) {
+  if (product.stock <= 0) return ['sold', 'Out of stock'];
+  if (product.stock <= 3) return ['low', 'Only ' + product.stock + ' left'];
+  return ['available', 'In stock'];
+}
+
+function productAction(product) {
+  if (product.stock <= 0) return 'Sold out';
+  return product.category === 'cars' ? 'Add to inquiry' : 'Add to cart';
+}
+
+function showProduct(product) {
+  selectedProduct = product;
+  const visual = details.querySelector('[data-product-visual]');
+  visual.innerHTML = art(product);
+  visual.querySelector('img')?.removeAttribute('loading');
+  details.querySelector('[data-product-category]').textContent = [product.category, product.condition].filter(Boolean).join(' · ');
+  details.querySelector('#marketProductTitle').textContent = product.name;
+  details.querySelector('[data-product-price]').textContent = money(product.price);
+  const [state, stock] = stockState(product);
+  const availability = details.querySelector('[data-product-stock]');
+  availability.dataset.stock = state;
+  availability.textContent = state === 'available' ? product.stock + ' available' : stock;
+  details.querySelector('[data-product-description]').replaceChildren(...descriptionBlocks(product.description));
+  detailAdd.textContent = productAction(product);
+  detailAdd.disabled = product.stock <= 0;
+  detailCart.hidden = !cart.some(item => item.id === product.id);
+  detailStatus.textContent = '';
+  notice.hidden = true;
+  details.showModal();
+  details.scrollTop = 0;
+  document.body.classList.add('market-product-open');
+}
 
 function renderProducts() {
   for (const button of filters) {
@@ -74,16 +144,20 @@ function renderProducts() {
     return;
   }
   grid.innerHTML = visible.map(product => {
-    const available = product.stock > 0;
-    const action = available ? (product.category === 'cars' ? 'Add to inquiry' : 'Add to cart') : 'Sold out';
+    const [state, stock] = stockState(product);
+    const summary = descriptionText(product.description).replace(/\s+/g, ' ');
     return `<article class="product" data-id="${esc(product.id)}">
-      ${art(product)}
+      <div class="market-card-photo">${art(product)}${product.condition ? `<span class="market-condition">${esc(product.condition)}</span>` : ''}</div>
       <div class="product-info">
-        <div><p>${esc(product.category)} · ${esc(product.condition)}</p><h3>${esc(product.name)}</h3><small>${esc(product.description)}</small></div>
-        <strong>${money(product.price)}</strong>
+        <p class="market-product-category">${esc(product.category)}</p>
+        <h3>${esc(product.name)}</h3>
+        <p class="market-card-summary">${esc(summary)}</p>
+        <div class="market-product-meta"><strong>${money(product.price)}</strong><span class="stock-note" data-stock="${state}">${stock}</span></div>
       </div>
-      <p class="stock-note" data-low-stock="${available && product.stock <= 3}">${available ? `${Number(product.stock)} available` : 'Out of stock'}</p>
-      <button class="add-cart" type="button" ${available ? '' : 'disabled'}>${action} <span aria-hidden="true">+</span></button>
+      <div class="market-card-actions">
+        <button class="market-card-details" type="button" data-details aria-label="Details for ${esc(product.name)}" aria-haspopup="dialog">Details</button>
+        <button class="add-cart" type="button" ${state === 'sold' ? 'disabled' : ''}>${productAction(product)} <span aria-hidden="true">+</span></button>
+      </div>
     </article>`;
   }).join('');
 }
@@ -155,6 +229,17 @@ for (const button of filters) {
 search.addEventListener('input', renderProducts);
 sort.addEventListener('change', renderProducts);
 
+function addProduct(product) {
+  const cartItem = cart.find(item => item.id === product.id);
+  if (cartItem?.quantity >= product.stock) {
+    return `All available units of ${product.name} are already in your cart.`;
+  }
+  if (cartItem) cartItem.quantity++;
+  else cart.push({ id: product.id, quantity: 1 });
+  renderCart();
+  return `${product.name} added to your cart.`;
+}
+
 grid.addEventListener('click', event => {
   if (event.target.closest('[data-reset]')) {
     currentFilter = 'all';
@@ -163,18 +248,27 @@ grid.addEventListener('click', event => {
     search.focus();
     return;
   }
-  const button = event.target.closest('.add-cart');
+  const button = event.target.closest('.add-cart, [data-details]');
   if (!button || button.disabled) return;
   const product = products.find(item => item.id === button.closest('.product').dataset.id);
-  const cartItem = cart.find(item => item.id === product.id);
-  if (cartItem?.quantity >= product.stock) {
-    showNotice(`All available units of ${product.name} are already in your cart.`);
-    return;
-  }
-  if (cartItem) cartItem.quantity++;
-  else cart.push({ id: product.id, quantity: 1 });
-  renderCart();
-  showNotice(`${product.name} added to your cart.`);
+  if (button.hasAttribute('data-details')) showProduct(product);
+  else showNotice(addProduct(product));
+});
+
+details.querySelector('.market-product-close').addEventListener('click', () => details.close());
+details.addEventListener('click', event => {
+  if (event.target === details) details.close();
+});
+details.addEventListener('close', () => {
+  document.body.classList.remove('market-product-open');
+});
+detailAdd.addEventListener('click', () => {
+  detailStatus.textContent = addProduct(selectedProduct);
+  detailCart.hidden = false;
+});
+detailCart.addEventListener('click', () => {
+  details.close();
+  openCart();
 });
 
 cartItems.addEventListener('click', event => {

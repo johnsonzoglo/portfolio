@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="interface.css">
   <link rel="stylesheet" href="academy.css">
+  <link rel="stylesheet" href="support.css">
+  <script type="module" src="support-widget.js"></script>
 </head>
 <body class="public-page academy-page" id="top">
   <header class="site-header">
@@ -78,11 +80,16 @@
                 <button class="academy-control academy-primary" type="submit">Send request</button>
               </form>
               <p id="academyPurchaseStatus" role="status"></p>
+              <form id="academyCardCheckout" hidden>
+                <label>Email for your receipt and access link <input name="email" type="email" required maxlength="254" autocomplete="email"></label>
+                <button class="academy-control academy-primary" type="submit">Pay by card</button>
+              </form>
               <form id="academyUnlockForm">
-                <label>Lesson access code <input name="code" required autocomplete="off" maxlength="100" placeholder="Enter the code you received"></label>
+                <label>Lesson access code <input name="code" required autocomplete="off" maxlength="102" placeholder="Enter the code you received"></label>
                 <button class="academy-control academy-primary" type="submit">Unlock video</button>
               </form>
               <p id="academyAccessStatus" role="status"></p>
+              <button class="academy-control" id="academyRecheckPayment" type="button" hidden>Check payment again</button>
             </section>
             <div class="academy-reading" id="lessonContent"></div>
             <div class="academy-lesson-actions">

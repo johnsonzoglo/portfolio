@@ -8,6 +8,7 @@ const ROOT = __dirname;
 const DATA = path.join(ROOT, 'data');
 const PRODUCTS_FILE = path.join(DATA, 'products.json');
 const ORDERS_FILE = path.join(DATA, 'orders.json');
+const ORDER_JOURNAL = path.join(DATA, 'market-order-journal.json');
 const USERS_FILE = path.join(DATA, 'users.json');
 const STREAMS_FILE = path.join(DATA, 'streams.json');
 const PORTFOLIO_MEDIA = path.join(DATA, 'portfolio-media');
@@ -40,9 +41,10 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
 const sessions = new Map();
 const loginAttempts = new Map();
-const lessonGrants = new Map();
+const checkoutAttempts = new Map();
 let writeQueue = Promise.resolve();
 let academyRequestQueue = Promise.resolve();
+let orderQueue = Promise.resolve();
 
 fs.mkdirSync(DATA, { recursive: true });
 fs.mkdirSync(UPLOADS, { recursive: true });
@@ -64,18 +66,95 @@ if(!fs.existsSync(STREAMS_FILE))fs.writeFileSync(STREAMS_FILE,'[]');
 const mime = { '.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.webp':'image/webp','.mp4':'video/mp4','.webm':'video/webm','.ogg':'video/ogg','.ogv':'video/ogg','.mov':'video/quicktime','.ico':'image/x-icon' };
 const readJson = (file, fallback=[]) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; } };
 const writeJson = (file, value) => {
-  writeQueue = writeQueue.then(async () => {
+  const task = writeQueue.then(async () => {
     const temporary = `${file}.tmp`;
-    await fs.promises.writeFile(temporary, JSON.stringify(value, null, 2), { mode: file === USERS_FILE ? 0o600 : 0o666 });
-    await fs.promises.rename(temporary, file);
+    try {
+      const privateData = [USERS_FILE, ORDERS_FILE, ORDER_JOURNAL].includes(file);
+      await fs.promises.writeFile(temporary, JSON.stringify(value, null, 2), { mode: privateData ? 0o600 : 0o666 });
+      await fs.promises.rename(temporary, file);
+    } finally {
+      await fs.promises.rm(temporary, { force: true });
+    }
   });
-  return writeQueue;
+  writeQueue = task.catch(() => {});
+  return task;
 };
 const json = (res, status, body) => { const data=Buffer.from(JSON.stringify(body)); res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Content-Length':data.length,'Cache-Control':'no-store'}); res.end(data); };
-const body = (req, limit=8_000_000) => new Promise((resolve,reject) => { let size=0,chunks=[]; req.on('data',chunk=>{size+=chunk.length;if(size>limit){reject(new Error('Request too large'));req.destroy();}else chunks.push(chunk)}); req.on('end',()=>{try{resolve(JSON.parse(Buffer.concat(chunks).toString()||'{}'))}catch{reject(new Error('Invalid JSON'))}}); req.on('error',reject); });
+async function rawBody(req, limit) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > limit) {
+      req.resume();
+      throw new Error('Request too large');
+    }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+const body = async (req, limit = 8_000_000) => {
+  const raw = await rawBody(req, limit);
+  try { return JSON.parse(raw.toString('utf8') || '{}'); }
+  catch { throw new Error('Invalid JSON'); }
+};
 const clean = (value, max=200) => String(value || '').trim().slice(0,max);
 const money = value => Math.round(Number(value) * 100) / 100;
 const authorized = req => { const token=(req.headers.authorization||'').replace('Bearer ',''); const session=sessions.get(token); return session && session.expiry>Date.now()?session:null; };
+const customerWorkflows = require('./customer-workflows');
+const { validEmail } = customerWorkflows;
+const workflows = customerWorkflows(DATA);
+const support = require('./support-store')(path.join(DATA, 'support.json'), {
+  json, body, onNewChat: id => workflows.alert('chat-' + id, 'New JZ Support conversation', 'support')
+});
+
+function allowCheckout(req) {
+  const now = Date.now();
+  for (const [peer, entry] of checkoutAttempts) {
+    if (entry.expires <= now) checkoutAttempts.delete(peer);
+  }
+  const peer = req.socket.remoteAddress;
+  const entry = checkoutAttempts.get(peer) || { count: 0, expires: now + 60_000 };
+  if (entry.count >= 30) return false;
+  entry.count += 1;
+  checkoutAttempts.set(peer, entry);
+  return true;
+}
+
+function changeOrders(edit) {
+  const operation = orderQueue.then(async () => {
+    await recoverOrder();
+    return edit();
+  });
+  orderQueue = operation.catch(() => {});
+  return operation;
+}
+
+async function recoverOrder() {
+  let pending;
+  try {
+    pending = JSON.parse(await fs.promises.readFile(ORDER_JOURNAL, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return;
+    throw error;
+  }
+  if (!Array.isArray(pending?.products) || !Array.isArray(pending?.orders)) throw new Error('The Market order journal is invalid.');
+  await writeJson(PRODUCTS_FILE, pending.products);
+  await writeJson(ORDERS_FILE, pending.orders);
+  await fs.promises.rm(ORDER_JOURNAL, { force: true });
+}
+
+async function saveOrderInventory(products, orders) {
+  await writeJson(ORDER_JOURNAL, { products, orders });
+  await recoverOrder();
+}
+
+async function orderReceipt(res, order, status) {
+  const trackingPath = workflows.orderPath(order);
+  await workflows.alert('order-' + order.id, 'New JZ Market order ' + order.number, 'orders');
+  const emailQueued = await workflows.orderEmail(order);
+  return json(res, status, { orderNumber: order.number, total: order.total, status: order.status, trackingPath, emailQueued });
+}
 
 function portfolioMediaFile(id) {
   return path.join(PORTFOLIO_MEDIA, `${id}.json`);
@@ -179,6 +258,12 @@ async function api(req,res,url) {
   if (req.method === 'GET' && url.pathname === '/api/health') {
     return json(res, 200, { status: 'ok' });
   }
+  if (url.pathname === '/api/support/chat') return support.customerChat(req, res);
+  if (url.pathname === '/api/support/updates') return support.updates(req, res);
+  if (req.method === 'POST' && url.pathname === '/api/academy/stripe-webhook' && workflows.stripeEnabled) {
+    const accepted = await workflows.webhook(await rawBody(req, 512_000), req.headers['stripe-signature']);
+    return json(res, accepted ? 200 : 400, { accepted });
+  }
   if (req.method==='POST' && url.pathname==='/api/admin/login') {
     const ip = req.socket.remoteAddress || 'local';
     const now = Date.now();
@@ -219,7 +304,7 @@ async function api(req,res,url) {
     const courses = await academy.list();
     return json(res, 200, courses.filter(course => course.published).map(course => academyCourseView(course)));
   }
-  const lessonRoute = url.pathname.match(/^\/api\/academy\/courses\/([\w-]+)\/lessons\/([\w-]+)\/(purchase-request|unlock|video)$/);
+  const lessonRoute = url.pathname.match(/^\/api\/academy\/courses\/([\w-]+)\/lessons\/([\w-]+)\/(purchase-request|checkout|payment-return|access|unlock|video)$/);
   if (lessonRoute) {
     const [, courseId, lessonId, action] = lessonRoute;
     const course = (await academy.list()).find(item => item.id === courseId && item.published);
@@ -239,7 +324,7 @@ async function api(req,res,url) {
       if (!name || name.length > 100 || email.length > 254 || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(email)) {
         return json(res, 400, { error: 'Enter your name and a valid email address.' });
       }
-      await changeAcademyRequests(requests => {
+      const created = await changeAcademyRequests(requests => {
         const existing = requests.find(item =>
           item.courseId === courseId && item.lessonId === lessonId && item.email === email && item.status === 'pending'
         );
@@ -249,28 +334,47 @@ async function api(req,res,url) {
           price: lesson.price, name, email, status: 'pending', createdAt: new Date().toISOString()
         };
         requests.unshift(record);
-        return { changed: true };
+        return { changed: true, value: record };
       });
+      if (created) await workflows.alert('academy-' + created.id, 'New JZ Academy purchase request', 'academy');
       return json(res, 202, { accepted: true });
     }
-    if (action === 'unlock' && req.method === 'POST' && lesson.access === 'paid') {
-      const { code } = await body(req, 10000);
-      const hash = crypto.createHash('sha256').update(clean(code, 100)).digest('hex');
-      if (!lesson.accessHashes?.includes(hash)) return json(res, 403, { error: 'That access code is invalid.' });
-      const now = Date.now();
-      for (const [key, grant] of lessonGrants) {
-        if (grant.expires <= now) lessonGrants.delete(key);
+    if (action === 'access' && req.method === 'GET' && lesson.access === 'paid') {
+      const granted = await workflows.lessonAccess(req, course, lesson);
+      return json(res, 200, { granted, checkout: workflows.stripeEnabled, ...(granted && { content: lesson.content }) });
+    }
+    if (action === 'checkout' && req.method === 'POST' && lesson.access === 'paid' && workflows.stripeEnabled) {
+      const { email } = await body(req, 2000) || {};
+      if (!validEmail(email)) return json(res, 400, { error: 'Enter a valid email address.' });
+      if (!allowCheckout(req)) return json(res, 429, { error: 'Please wait a minute and try again.' });
+      if (await workflows.lessonAccess(req, course, lesson)) return json(res, 200, { alreadyPaid: true });
+      try {
+        return json(res, 200, await workflows.startCheckout(req, res, course, lesson, email.trim().toLowerCase()));
+      } catch (error) {
+        console.error('Academy Checkout error:', error.message);
+        return json(res, 502, { error: 'Card checkout is temporarily unavailable. You can request payment details below.' });
       }
-      if (lessonGrants.size >= 5000) lessonGrants.delete(lessonGrants.keys().next().value);
-      const token = crypto.randomBytes(24).toString('base64url');
-      lessonGrants.set(token, { courseId, lessonId, hash, expires: now + 8 * 60 * 60 * 1000 });
-      return json(res, 200, { token, content: lesson.content });
+    }
+    if (action === 'payment-return' && req.method === 'POST' && lesson.access === 'paid' && workflows.stripeEnabled) {
+      if (!allowCheckout(req)) return json(res, 429, { error: 'Please wait a minute before checking payment again.' });
+      try {
+        const granted = await workflows.returnFromCheckout(req, res, course, lesson);
+        return json(res, 200, { granted, checkout: true, ...(granted && { content: lesson.content }) });
+      } catch (error) {
+        console.error('Academy payment confirmation error:', error.message);
+        return json(res, 502, { error: 'Could not check payment. Try again in a moment.' });
+      }
+    }
+    if (action === 'unlock' && req.method === 'POST' && lesson.access === 'paid') {
+      const input = await body(req, 10000);
+      const code = typeof input?.code === 'string' ? input.code.trim() : '';
+      if (!await workflows.hasAccess(code, course, lesson)) return json(res, 403, { error: 'That access code is invalid.' });
+      workflows.rememberLesson(req, res, course, lesson, code);
+      return json(res, 200, { granted: true, content: lesson.content });
     }
     if (action === 'video' && ['GET', 'HEAD'].includes(req.method)) {
-      if (lesson.access === 'paid') {
-        const grant = lessonGrants.get(url.searchParams.get('access'));
-        if (!grant || grant.courseId !== courseId || grant.lessonId !== lessonId || grant.expires <= Date.now()
-          || !lesson.accessHashes?.includes(grant.hash)) return json(res, 403, { error: 'This video requires a lesson access code.' });
+      if (lesson.access === 'paid' && !await workflows.lessonAccess(req, course, lesson)) {
+        return json(res, 403, { error: 'This video requires paid lesson access.' });
       }
       const file = academyVideoPath(lesson.video);
       if (!file || !fs.existsSync(file)) return json(res, 404, { error: 'No video is available for this lesson.' });
@@ -278,14 +382,59 @@ async function api(req,res,url) {
     }
   }
   if (req.method === 'GET' && url.pathname === '/api/portfolio/media') return json(res, 200, listPortfolioMedia());
-  if (req.method==='POST' && url.pathname==='/api/orders') {
-    const data=await body(req,200000); const customer=data.customer||{}; const requested=Array.isArray(data.items)?data.items:[];
-    if(!clean(customer.name)||!clean(customer.email)||!clean(customer.phone)||!clean(customer.address)||!requested.length) return json(res,400,{error:'Complete your contact, delivery, and cart information.'});
-    const products=readJson(PRODUCTS_FILE); const items=[];
-    for(const request of requested){const product=products.find(item=>item.id===request.id&&item.active!==false);const quantity=Math.max(1,Math.min(10,Number(request.quantity)||1));if(!product)return json(res,400,{error:'A product in your cart is no longer available.'});if(product.stock<quantity)return json(res,409,{error:`Only ${product.stock} ${product.name} available.`});items.push({id:product.id,name:product.name,category:product.category,price:product.price,quantity,subtotal:money(product.price*quantity)});}
-    items.forEach(item=>{products.find(product=>product.id===item.id).stock-=item.quantity});
-    const orders=readJson(ORDERS_FILE); const pricing=business.price(items,data.discountCode,data.deliveryZone); const order={id:crypto.randomUUID(),number:`JZ-${new Date().toISOString().slice(2,10).replaceAll('-','')}-${String(orders.length+1).padStart(4,'0')}`,createdAt:new Date().toISOString(),status:'new',paymentStatus:'pending',paymentMethod:['cash','bank'].includes(data.paymentMethod)?data.paymentMethod:'cash',customer:{name:clean(customer.name,100),email:clean(customer.email,150),phone:clean(customer.phone,40),address:clean(customer.address,500),note:clean(customer.note,500)},items,...pricing};
-    orders.push(order); await writeJson(PRODUCTS_FILE,products); await writeJson(ORDERS_FILE,orders); business.audit('order.created',`${order.number} · ${order.customer.name} · $${order.total}`,'customer'); return json(res,201,{orderNumber:order.number,total:order.total,status:order.status});
+  if (req.method === 'POST' && url.pathname === '/api/orders/track') {
+    const input = await body(req, 2000);
+    const orderId = workflows.readOrderId(input?.token);
+    const order = orderId && readJson(ORDERS_FILE).find(item => item.id === orderId);
+    if (!order) return json(res, 404, { error: 'This tracking link could not be found.' });
+    const { number, status, paymentStatus, total, createdAt, deliveryName, items, currency } = order;
+    return json(res, 200, {
+      number, status, paymentStatus, total, createdAt, deliveryName, currency: currency || 'USD',
+      items: items.map(({ name, quantity, subtotal }) => ({ name, quantity, subtotal }))
+    });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/orders') {
+    const data = await body(req, 200_000) || {};
+    const customer = data.customer || {};
+    const requested = Array.isArray(data.items) ? data.items : [];
+    const email = typeof customer.email === 'string' ? customer.email.trim() : '';
+    if (!clean(customer.name) || !validEmail(email) || !clean(customer.phone) || !clean(customer.address) || !requested.length) {
+      return json(res, 400, { error: 'Complete your contact, delivery, and cart information.' });
+    }
+    const requestId = /^[a-f0-9]{32}$/.test(data.requestId || '') ? data.requestId : '';
+    const outcome = await changeOrders(async () => {
+      const orders = readJson(ORDERS_FILE);
+      const prior = requestId && orders.find(order => order.requestId === requestId && order.customer.email === email);
+      if (prior) return { status: 200, order: prior };
+      const products = readJson(PRODUCTS_FILE);
+      const items = [];
+      for (const request of requested) {
+        const product = products.find(item => item.id === request?.id && item.active !== false);
+        if (!product) return { status: 400, error: 'A product in your cart is no longer available.' };
+        const quantity = Math.max(1, Math.min(10, Math.floor(Number(request.quantity)) || 1));
+        if (product.stock < quantity) return { status: 409, error: `Only ${product.stock} ${product.name} available.` };
+        product.stock -= quantity;
+        items.push({
+          id: product.id, name: product.name, category: product.category, price: product.price,
+          quantity, subtotal: money(product.price * quantity)
+        });
+      }
+      const createdAt = new Date().toISOString();
+      const order = {
+        id: crypto.randomUUID(), requestId, createdAt, status: 'new', paymentStatus: 'pending',
+        number: `JZ-${createdAt.slice(2, 10).replaceAll('-', '')}-${String(orders.length + 1).padStart(4, '0')}`,
+        paymentMethod: data.paymentMethod === 'bank' ? 'bank' : 'cash',
+        currency: business.read('settings', business.defaults).currency || 'USD',
+        customer: { name: clean(customer.name, 100), email, phone: clean(customer.phone, 40),
+          address: clean(customer.address, 500), note: clean(customer.note, 500) },
+        items, ...business.price(items, data.discountCode, data.deliveryZone)
+      };
+      orders.push(order);
+      await saveOrderInventory(products, orders);
+      business.audit('order.created', order.number, 'customer');
+      return { status: 201, order };
+    });
+    return outcome.order ? orderReceipt(res, outcome.order, outcome.status) : json(res, outcome.status, { error: outcome.error });
   }
   if (!url.pathname.startsWith('/api/admin/')) return json(res,404,{error:'API route not found'});
   const session=authorized(req);if (!session) return json(res,401,{error:'Please sign in again.'});
@@ -295,6 +444,23 @@ async function api(req,res,url) {
   if (req.method === 'POST' && url.pathname === '/api/admin/logout') {
     sessions.delete((req.headers.authorization || '').replace('Bearer ', ''));
     return json(res, 200, { ok: true });
+  }
+  const supportRoute = url.pathname.match(/^\/api\/admin\/support\/(conversations|updates)(?:\/([a-f0-9-]{36}))?$/);
+  if (req.method === 'GET' && url.pathname === '/api/admin/alerts') {
+    const canManageAcademy = ['owner', 'manager'].includes(session.user.role);
+    return json(res, 200, {
+      chats: await support.pendingCount(),
+      orders: readJson(ORDERS_FILE).filter(order => order.status === 'new').length,
+      lessons: canManageAcademy ? (await readAcademyRequests()).filter(request => request.status === 'pending').length : null
+    });
+  }
+  if (supportRoute) {
+    const [, section, id] = supportRoute;
+    if (section === 'conversations') return support.inbox(req, res, id, session.user);
+    if (!['owner', 'manager'].includes(session.user.role)) {
+      return json(res, 403, { error: 'Publishing updates requires owner or manager access.' });
+    }
+    return support.updates(req, res, id, session.user);
   }
   if (url.pathname.startsWith('/api/admin/portfolio/')) {
     if (!['owner', 'manager'].includes(session.user.role)) return json(res, 403, { error: 'Portfolio editing requires owner or manager access.' });
@@ -325,13 +491,31 @@ async function api(req,res,url) {
   if (url.pathname.startsWith('/api/admin/academy/')) {
     if (!['owner', 'manager'].includes(session.user.role)) return json(res, 403, { error: 'Academy editing requires owner or manager access.' });
     if (req.method === 'GET' && url.pathname === '/api/admin/academy/purchase-requests') {
-      return json(res, 200, await readAcademyRequests());
+      const requests = [...await readAcademyRequests(), ...await workflows.paidCheckouts()];
+      return json(res, 200, requests.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+    }
+    const manualPayment = url.pathname.match(/^\/api\/admin\/academy\/purchase-requests\/([a-f0-9-]{36})\/confirm-payment$/)?.[1];
+    if (req.method === 'POST' && manualPayment) {
+      const request = (await readAcademyRequests()).find(item => item.id === manualPayment);
+      if (!request) return json(res, 404, { error: 'Purchase request not found.' });
+      const course = (await academy.list()).find(item => item.id === request.courseId);
+      if (!course?.published || !course.lessons.some(lesson => lesson.id === request.lessonId && lesson.access === 'paid')) {
+        return json(res, 409, { error: 'Publish the paid lesson before confirming payment.' });
+      }
+      const confirmation = await workflows.confirmManual(request);
+      await changeAcademyRequests(requests => {
+        const item = requests.find(entry => entry.id === manualPayment);
+        if (!item || item.status === 'paid') return { changed: false };
+        item.status = 'paid';
+        return { changed: true };
+      });
+      return json(res, 200, confirmation);
     }
     const purchaseRequest = url.pathname.match(/^\/api\/admin\/academy\/purchase-requests\/([a-f0-9-]+)$/)?.[1];
     if (req.method === 'PATCH' && purchaseRequest) {
       const record = await changeAcademyRequests(requests => {
         const item = requests.find(request => request.id === purchaseRequest);
-        if (!item || item.status === 'handled') return { changed: false, value: item };
+        if (!item || item.status !== 'pending') return { changed: false, value: item };
         item.status = 'handled';
         return { changed: true, value: item };
       });
@@ -389,15 +573,55 @@ async function api(req,res,url) {
   if(streamMatch&&req.method==='DELETE') { const streams=readJson(STREAMS_FILE),stream=streams.find(item=>item.id===decodeURIComponent(streamMatch[1]));if(!stream)return json(res,404,{error:'Stream not found'});const file=path.resolve(ROOT,stream.src);if(file.startsWith(UPLOADS+path.sep))await fs.promises.rm(file,{force:true});await writeJson(STREAMS_FILE,streams.filter(item=>item.id!==stream.id));business.audit('stream.deleted',stream.title,session.user.username);return json(res,200,{ok:true}); }
   if (req.method==='POST' && url.pathname==='/api/admin/products') {
     const data=await body(req,200000); if(!clean(data.name)||!clean(data.category)||!(Number(data.price)>=0))return json(res,400,{error:'Name, category, and valid price are required.'});
-    const products=readJson(PRODUCTS_FILE); const product={id:`${clean(data.name,40).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}-${crypto.randomBytes(2).toString('hex')}`,...normalizeProduct(data)}; products.unshift(product); await writeJson(PRODUCTS_FILE,products); business.audit('product.created',product.name); return json(res,201,product);
+    const product = await changeOrders(async () => {
+      const products = readJson(PRODUCTS_FILE);
+      const item = { id: `${clean(data.name,40).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}-${crypto.randomBytes(2).toString('hex')}`, ...normalizeProduct(data) };
+      products.unshift(item);
+      await writeJson(PRODUCTS_FILE, products);
+      return item;
+    });
+    business.audit('product.created', product.name);
+    return json(res, 201, product);
   }
   const productMatch=url.pathname.match(/^\/api\/admin\/products\/([^/]+)$/);
-  if(productMatch && req.method==='PUT') { const data=await body(req,200000); const products=readJson(PRODUCTS_FILE); const index=products.findIndex(item=>item.id===decodeURIComponent(productMatch[1])); if(index<0)return json(res,404,{error:'Product not found'}); products[index]={...products[index],...normalizeProduct(data)}; await writeJson(PRODUCTS_FILE,products); business.audit('product.updated',products[index].name); return json(res,200,products[index]); }
-  if(productMatch && req.method==='DELETE') { const products=readJson(PRODUCTS_FILE); const removed=products.find(item=>item.id===decodeURIComponent(productMatch[1])); const next=products.filter(item=>item.id!==decodeURIComponent(productMatch[1])); if(next.length===products.length)return json(res,404,{error:'Product not found'}); await writeJson(PRODUCTS_FILE,next); business.audit('product.deleted',removed.name); return json(res,200,{ok:true}); }
+  if (productMatch && ['PUT', 'DELETE'].includes(req.method)) {
+    const editing = req.method === 'PUT';
+    const data = editing ? await body(req, 200000) : null;
+    if (editing && (!data || typeof data !== 'object' || Array.isArray(data))) return json(res, 400, { error: 'Invalid product.' });
+    const product = await changeOrders(async () => {
+      const products = readJson(PRODUCTS_FILE);
+      const index = products.findIndex(item => item.id === decodeURIComponent(productMatch[1]));
+      if (index < 0) return null;
+      const item = products[index];
+      if (editing) products[index] = { ...item, ...normalizeProduct(data) };
+      else products.splice(index, 1);
+      await writeJson(PRODUCTS_FILE, products);
+      return editing ? products[index] : item;
+    });
+    if (!product) return json(res, 404, { error: 'Product not found.' });
+    business.audit(editing ? 'product.updated' : 'product.deleted', product.name);
+    return json(res, 200, editing ? product : { ok: true });
+  }
   if(req.method==='POST' && url.pathname==='/api/admin/upload') { const data=await body(req); const match=String(data.data||'').match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/); if(!match)return json(res,400,{error:'Choose a PNG, JPEG, or WebP image.'}); const buffer=Buffer.from(match[2],'base64'); if(buffer.length>5_000_000)return json(res,413,{error:'Image must be smaller than 5MB.'}); const extension=match[1]==='image/jpeg'?'.jpg':`.${match[1].split('/')[1]}`; const name=`product-${Date.now()}-${crypto.randomBytes(3).toString('hex')}${extension}`; await fs.promises.writeFile(path.join(UPLOADS,name),buffer); return json(res,201,{url:`assets/uploads/${name}`}); }
-  if(req.method==='GET' && url.pathname==='/api/admin/orders') return json(res,200,readJson(ORDERS_FILE).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)));
+  if (req.method === 'GET' && url.pathname === '/api/admin/orders') {
+    return json(res, 200, readJson(ORDERS_FILE).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map(order => ({ ...order, trackingPath: workflows.orderPath(order) })));
+  }
   const orderMatch=url.pathname.match(/^\/api\/admin\/orders\/([^/]+)$/);
-  if(orderMatch && req.method==='PATCH'){const data=await body(req,20000);const orders=readJson(ORDERS_FILE);const order=orders.find(item=>item.id===decodeURIComponent(orderMatch[1]));if(!order)return json(res,404,{error:'Order not found'});if(['new','confirmed','processing','ready','completed','cancelled'].includes(data.status))order.status=data.status;if(['pending','paid','refunded'].includes(data.paymentStatus))order.paymentStatus=data.paymentStatus;await writeJson(ORDERS_FILE,orders);business.audit('order.updated',`${order.number} · ${order.status} · ${order.paymentStatus}`);return json(res,200,order);}
+  if (orderMatch && req.method === 'PATCH') {
+    const data = await body(req, 20000) || {};
+    const order = await changeOrders(async () => {
+      const orders = readJson(ORDERS_FILE);
+      const item = orders.find(entry => entry.id === decodeURIComponent(orderMatch[1]));
+      if (!item) return null;
+      if (['new', 'confirmed', 'processing', 'ready', 'completed', 'cancelled'].includes(data.status)) item.status = data.status;
+      if (['pending', 'paid', 'refunded'].includes(data.paymentStatus)) item.paymentStatus = data.paymentStatus;
+      await writeJson(ORDERS_FILE, orders);
+      business.audit('order.updated', item.number + ' · ' + item.status + ' · ' + item.paymentStatus);
+      return item;
+    });
+    return order ? json(res, 200, order) : json(res, 404, { error: 'Order not found.' });
+  }
   if(req.method==='GET'&&url.pathname==='/api/admin/customers')return json(res,200,business.customers(readJson(ORDERS_FILE)));
   if(req.method==='GET'&&url.pathname==='/api/admin/reports')return json(res,200,business.report(readJson(ORDERS_FILE),readJson(PRODUCTS_FILE)));
   if(req.method==='GET'&&url.pathname==='/api/admin/settings')return json(res,200,business.read('settings',business.defaults));
@@ -407,7 +631,7 @@ async function api(req,res,url) {
   const discountMatch=url.pathname.match(/^\/api\/admin\/discounts\/([^/]+)$/);if(discountMatch&&req.method==='DELETE'){const discounts=business.read('discounts'),next=discounts.filter(d=>d.id!==decodeURIComponent(discountMatch[1]));business.write('discounts',next);business.audit('discount.deleted',decodeURIComponent(discountMatch[1]));return json(res,200,{ok:true});}
   if(req.method==='GET'&&url.pathname==='/api/admin/audit')return json(res,200,business.read('audit'));
   if(req.method==='GET'&&url.pathname==='/api/admin/backup')return json(res,200,{...business.backup(readJson(PRODUCTS_FILE),readJson(ORDERS_FILE)),users:readJson(USERS_FILE)});
-  if(req.method==='POST'&&url.pathname==='/api/admin/restore'){if(session.user.role!=='owner')return json(res,403,{error:'Owner access required'});const data=await body(req,10_000_000);if(!Array.isArray(data.products)||!Array.isArray(data.orders)||!data.settings)return json(res,400,{error:'Invalid backup file'});await writeJson(PRODUCTS_FILE,data.products);await writeJson(ORDERS_FILE,data.orders);if(Array.isArray(data.users)&&data.users.length)await writeJson(USERS_FILE,data.users);business.write('settings',data.settings);business.write('discounts',Array.isArray(data.discounts)?data.discounts:[]);business.write('audit',Array.isArray(data.audit)?data.audit:[]);business.audit('backup.restored',`Restored ${data.products.length} products and ${data.orders.length} orders`,session.user.username);return json(res,200,{ok:true});}
+  if(req.method==='POST'&&url.pathname==='/api/admin/restore'){if(session.user.role!=='owner')return json(res,403,{error:'Owner access required'});const data=await body(req,10_000_000);if(!Array.isArray(data.products)||!Array.isArray(data.orders)||!data.settings)return json(res,400,{error:'Invalid backup file'});await changeOrders(()=>saveOrderInventory(data.products,data.orders));if(Array.isArray(data.users)&&data.users.length)await writeJson(USERS_FILE,data.users);business.write('settings',data.settings);business.write('discounts',Array.isArray(data.discounts)?data.discounts:[]);business.write('audit',Array.isArray(data.audit)?data.audit:[]);business.audit('backup.restored',`Restored ${data.products.length} products and ${data.orders.length} orders`,session.user.username);return json(res,200,{ok:true});}
   if(req.method==='GET'&&url.pathname==='/api/admin/users'){if(session.user.role!=='owner')return json(res,403,{error:'Owner access required'});return json(res,200,readJson(USERS_FILE).map(({passwordHash,...user})=>user));}
   if(req.method==='POST'&&url.pathname==='/api/admin/users'){if(session.user.role!=='owner')return json(res,403,{error:'Owner access required'});const data=await body(req,50000),users=readJson(USERS_FILE),username=clean(data.username,50).toLowerCase();if(!username||clean(data.password,200).length<8)return json(res,400,{error:'Username and password of at least 8 characters are required'});if(users.some(u=>u.username===username||u.email===username))return json(res,409,{error:'Username already exists'});const user={id:crypto.randomUUID(),username,name:clean(data.name,100)||username,role:['owner','manager','staff'].includes(data.role)?data.role:'staff',passwordHash:hashPassword(data.password),active:true,createdAt:new Date().toISOString()};users.push(user);await writeJson(USERS_FILE,users);business.audit('user.created',`${user.username} · ${user.role}`,session.user.username);const{passwordHash,...safe}=user;return json(res,201,safe);}
   const userMatch=url.pathname.match(/^\/api\/admin\/users\/([^/]+)$/);if(userMatch&&req.method==='PATCH'){if(session.user.role!=='owner')return json(res,403,{error:'Owner access required'});const data=await body(req,50000),users=readJson(USERS_FILE),user=users.find(u=>u.id===decodeURIComponent(userMatch[1]));if(!user)return json(res,404,{error:'User not found'});if(data.password){if(typeof data.password!=='string'||data.password.length<(user.email?12:8)||data.password.length>200)return json(res,400,{error:user.email?'Password must contain 12 to 200 characters':'Password must contain 8 to 200 characters'});user.passwordHash=hashPassword(data.password)}if(['owner','manager','staff'].includes(data.role))user.role=data.role;if(typeof data.active==='boolean')user.active=data.active;await writeJson(USERS_FILE,users);business.audit('user.updated',user.username,session.user.username);const{passwordHash,...safe}=user;return json(res,200,safe);}
@@ -421,7 +645,7 @@ function isPublicFile(file) {
   const relative = path.relative(ROOT, file).split(path.sep).join('/').toLowerCase();
   if (/^assets\/(?:[\w.-]+\/)*[\w.-]+\.(?:png|jpe?g|svg|webp|mp4|webm|ogg|ogv|mov|ico)$/.test(relative)) return true;
   return /^[\w-]+\.(?:html|css|js|ico)$/.test(relative)
-    && !['server.js', 'business.js', 'owner-account.js', 'academy-store.js'].includes(relative);
+    && !['server.js', 'business.js', 'owner-account.js', 'academy-store.js', 'support-store.js', 'customer-workflows.js'].includes(relative);
 }
 
 function serveStatic(req,res,url){res.setHeader('X-Content-Type-Options','nosniff');let relative=decodeURIComponent(url.pathname);const adminSection=ADMIN_SECTION_REDIRECTS.get(relative);if(adminSection){res.writeHead(302,{Location:'/admin.html#'+adminSection,'Cache-Control':'no-store'});return res.end();}if(relative==='/')relative='/index.html';const file=path.resolve(ROOT,`.${relative}`);if(!isPublicFile(file)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404,{'Content-Type':'text/plain'});return res.end('404 - File not found');}return serveFile(req,res,file);}
@@ -429,4 +653,9 @@ function serveStatic(req,res,url){res.setHeader('X-Content-Type-Options','nosnif
 function serveFile(req,res,file,cacheControl='no-cache'){res.setHeader('X-Content-Type-Options','nosniff');const stat=fs.statSync(file),type=mime[path.extname(file).toLowerCase()]||'application/octet-stream',range=req.headers.range;if(range){const match=range.match(/^bytes=(\d*)-(\d*)$/);if(!match||(!match[1]&&!match[2])){res.writeHead(416,{'Content-Range':`bytes */${stat.size}`});return res.end()}const suffix=!match[1]&&match[2]?Number(match[2]):0,start=suffix?Math.max(0,stat.size-suffix):Number(match[1]),end=suffix?stat.size-1:(match[2]?Math.min(Number(match[2]),stat.size-1):stat.size-1);if(!Number.isFinite(start)||!Number.isFinite(end)||start>end||start>=stat.size){res.writeHead(416,{'Content-Range':`bytes */${stat.size}`});return res.end()}res.writeHead(206,{'Content-Type':type,'Content-Length':end-start+1,'Content-Range':`bytes ${start}-${end}/${stat.size}`,'Accept-Ranges':'bytes','Cache-Control':cacheControl});if(req.method==='HEAD')return res.end();return fs.createReadStream(file,{start,end}).pipe(res)}res.writeHead(200,{'Content-Type':type,'Content-Length':stat.size,'Accept-Ranges':'bytes','Cache-Control':cacheControl});if(req.method==='HEAD')return res.end();fs.createReadStream(file).pipe(res);}
 
 const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http://${req.headers.host||'localhost'}`);try{if(url.pathname.startsWith('/api/'))await api(req,res,url);else serveStatic(req,res,url);}catch(error){console.error(error);if(!res.headersSent)json(res,error.message==='Request too large'?413:500,{error:error.message||'Server error'});}});
-server.listen(PORT,HOST,()=>console.log(`JZ Commerce running at http://${HOST}:${PORT}`));
+recoverOrder().then(() => {
+  server.listen(PORT, HOST, () => console.log(`JZ Commerce running at http://${HOST}:${PORT}`));
+}).catch(error => {
+  console.error('Could not recover the Market order journal:', error.message);
+  process.exitCode = 1;
+});

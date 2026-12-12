@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Track an order | JZ Market</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="interface.css">
+  <link rel="stylesheet" href="checkout.css">
+  <link rel="stylesheet" href="support.css">
+  <script type="module" src="support-widget.js"></script>
+  <script src="order.js" defer></script>
+</head>
+<body class="checkout-page tracking-page">
+  <header class="checkout-header">
+    <a class="brand" href="shop.html"><span>JZ</span><i>MARKET</i></a>
+    <a class="checkout-back" href="shop.html">Back to Market</a>
+  </header>
+  <main class="checkout-shell">
+    <section class="checkout-intro">
+      <h1>Track an order</h1>
+      <p id="trackingMessage" role="status">Open the private link from your order confirmation.</p>
+      <p id="trackingRefreshRow" hidden><button class="btn btn-bright" id="trackingRefresh" type="button">Refresh status</button></p>
+    </section>
+    <section id="trackedOrder" class="checkout-details" aria-labelledby="trackedNumber" hidden>
+      <h2 id="trackedNumber"></h2>
+      <dl>
+        <div class="summary-total"><dt>Order status</dt><dd id="trackedStatus"></dd></div>
+        <div class="summary-total"><dt>Payment</dt><dd id="trackedPayment"></dd></div>
+        <div class="summary-total"><dt>Delivery</dt><dd id="trackedDelivery"></dd></div>
+        <div class="summary-total"><dt>Total</dt><dd id="trackedTotal"></dd></div>
+      </dl>
+    </section>
+    <aside aria-labelledby="recentOrderTitle" id="recentTracking" hidden>
+      <div class="summary-top"><h2 id="recentOrderTitle">Orders on this device</h2></div>
+      <ul id="recentTrackingList"></ul>
+    </aside>
+  </main>
+</body>
+</html>

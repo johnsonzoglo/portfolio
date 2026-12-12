@@ -42,6 +42,23 @@ For an existing deployment, run `npm run seed:admin` in an interactive terminal 
 
 The container health check uses `GET /api/health`. If the public domain returns a 502, verify the service and container port in Dokploy, then check the portfolio deployment logs. If the logs say owner setup was skipped, correct the owner environment variables and redeploy. The public site can start while owner setup is pending.
 
+### Email and Academy card payments
+
+Set these variables in the Dokploy service environment. The site can still take Market orders, track orders, and approve manual Academy payments before email or Stripe is configured.
+
+| Variable | Value |
+| --- | --- |
+| `PUBLIC_BASE_URL` | The public HTTPS origin for checkout returns, order tracking, and lesson access links |
+| `RESEND_API_KEY` | Resend sending API key |
+| `MAIL_FROM` | Sender address on your verified Resend domain |
+| `ADMIN_ALERT_EMAIL` | Inbox for new chat, order, and lesson request notifications |
+| `STRIPE_SECRET_KEY` | Stripe API key for the selected test or live mode |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret for the endpoint below in the same mode |
+
+Configure Stripe to send `checkout.session.completed` and `checkout.session.async_payment_succeeded` to `https://your-domain/api/academy/stripe-webhook`. Verify a Stripe test purchase and email delivery in staging before setting live keys. The Academy enables card checkout when the Stripe and email settings are present. Online card checkout applies to Academy lessons. Market orders use the payment method selected at checkout.
+
+Preserve the existing `/app/data` volume in deployments and filesystem backups. It holds purchases, support conversations, announcements, the mail queue, and the signing key used by private order and lesson links.
+
 ## Commerce features
 
 - Products are stored in `data/products.json`.
@@ -52,13 +69,13 @@ The container health check uses `GET /api/health`. If the public domain returns 
 - Uploaded product photos are limited to PNG, JPEG, or WebP files under 5MB and stored in `assets/uploads/`.
 - The operations center manages customers, delivery zones, tax, discounts, payments, refunds, reports, invoices, audit history, and backup/recovery.
 
-Online card payments, transactional email, delivery pricing, tax, customer accounts, and production database hosting still require external services and production configuration.
+The checkout confirmation includes a private tracking link. When email is configured, customers receive the same link in their confirmation email. Admins can open a tracking link from each order to share it with the customer.
 
 ## JZ Academy
 
 The Academy runs on the same site as the portfolio and Market. Start a course from `/learn.html`. The three starter courses include free and paid video lessons. Lesson progress and notes are saved in the browser.
 
-Owners and managers can upload MP4 or WebM lesson videos up to 100 MB from **Academy courses**, set each lesson to free or paid, and publish the course. Paid prices are in USD. Learners request payment details through the paid lesson page. Owners and managers review requests under **Academy courses → Lesson purchase requests** and reply using the learner's email address. After confirming payment, an admin can create a learner access code on the saved lesson and share it with the learner. Entering the code unlocks that lesson in the current browser session. Paid video files are served through the protected lesson endpoint.
+Owners and managers can upload MP4 or WebM lesson videos up to 100 MB from **Academy courses**, set each lesson to free or paid, and publish the course. Paid prices are in USD. Learners can pay using Stripe Checkout when available, or request payment details. For manual payments, open **Academy courses → Lesson purchase requests** and select **Confirm payment** after receiving payment. A private lesson link is available to copy and is also queued for email if configured. Learners can reopen the link on another device, and returning browsers keep lesson access after reopening. Existing lesson codes also continue to work.
 
 The data volume preserves course edits, access codes, and uploaded lesson videos. Starter videos are bundled with the app.
 

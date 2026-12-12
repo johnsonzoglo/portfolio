@@ -5,6 +5,7 @@ const summaryItems = document.querySelector('#summaryItems');
 const cartKey = 'jz-market-cart';
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
 let cart = [];
+const orderRequestId = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
 
 try {
   const stored = JSON.parse(localStorage.getItem(cartKey) || '[]');
@@ -74,6 +75,7 @@ form.addEventListener('submit', async event => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        requestId: orderRequestId,
         customer: {
           name: data.get('name'),
           email: data.get('email'),
@@ -91,8 +93,18 @@ form.addEventListener('submit', async event => {
     if (!response.ok) throw new Error(result.error);
     form.hidden = true;
     document.querySelector('#orderNumber').textContent = result.orderNumber;
+    document.querySelector('#orderTrackingLink').href = result.trackingPath;
+    document.querySelector('#orderReceiptStatus').textContent = result.emailQueued
+      ? 'Your confirmation email is on its way.'
+      : 'Save your private tracking link so you can check the order later.';
     document.querySelector('#orderSuccess').classList.add('visible');
-    try { localStorage.removeItem(cartKey); } catch {}
+    try {
+      localStorage.removeItem(cartKey);
+      const key = 'jz-market-orders';
+      const recent = JSON.parse(localStorage.getItem(key) || '[]');
+      const entry = { number: result.orderNumber, path: result.trackingPath };
+      localStorage.setItem(key, JSON.stringify([entry, ...(Array.isArray(recent) ? recent : [])].slice(0, 10)));
+    } catch {}
   } catch (error) {
     message.textContent = error.message || 'Could not submit your order request.';
     submit.disabled = false;

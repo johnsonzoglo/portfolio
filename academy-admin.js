@@ -28,7 +28,7 @@ export default async function mountAcademyAdmin(root, request) {
       const context = document.createElement('small');
       context.textContent = `${item.courseTitle} · ${currency.format(item.price)} · ${item.id.slice(0, 8).toUpperCase()}`;
       const buyer = document.createElement('small');
-      buyer.textContent = `${item.name} · ${item.email}`;
+      buyer.textContent = item.source === 'stripe' ? item.email : `${item.name} · ${item.email}`;
       const date = document.createElement('time');
       date.dateTime = item.createdAt;
       date.textContent = new Date(item.createdAt).toLocaleDateString();
@@ -55,6 +55,34 @@ export default async function mountAcademyAdmin(root, request) {
         });
         actions.append(edit);
       }
+      if (item.source !== 'stripe' && course?.published && course.lessons.some(lesson => lesson.id === item.lessonId && lesson.access === 'paid')) {
+        const confirmPayment = document.createElement('button');
+        confirmPayment.type = 'button';
+        confirmPayment.className = 'academy-control';
+        confirmPayment.textContent = item.status === 'paid' ? 'Show access link' : 'Confirm payment';
+        confirmPayment.addEventListener('click', async () => {
+          if (item.status !== 'paid' && !confirm('Confirm that you received payment from ' + item.email + '?')) return;
+          confirmPayment.disabled = true;
+          try {
+            const { path, emailQueued } = await request(requestRoute + '/' + item.id + '/confirm-payment', { method: 'POST' });
+            await loadRequests();
+            const access = document.createElement('input');
+            access.type = 'text';
+            access.readOnly = true;
+            access.value = new URL(path, location.origin).href;
+            access.setAttribute('aria-label', 'Private lesson access link');
+            const notice = document.createElement('span');
+            notice.textContent = emailQueued ? 'Payment confirmed. Access email is queued.' : 'Payment confirmed. Copy and share this private access link with the learner.';
+            requestStatus.replaceChildren(notice, access);
+            access.focus();
+            access.select();
+          } catch (error) {
+            requestStatus.textContent = error.message;
+            confirmPayment.disabled = false;
+          }
+        });
+        actions.append(confirmPayment);
+      }
       if (item.status === 'pending') {
         const handled = document.createElement('button');
         handled.type = 'button';
@@ -74,7 +102,7 @@ export default async function mountAcademyAdmin(root, request) {
       } else {
         const status = document.createElement('span');
         status.className = 'academy-request-handled';
-        status.textContent = 'Handled';
+        status.textContent = item.source === 'stripe' ? 'Paid by card' : item.status === 'paid' ? 'Paid' : 'Handled';
         actions.append(status);
       }
       row.append(details, actions);
