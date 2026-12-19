@@ -1,6 +1,8 @@
 [
   {
     "id": "first-web-page",
+    "access": "free",
+    "price": 0,
     "title": "Build your first web page",
     "topic": "Web development",
     "description": "Build a small homepage with a clear purpose, then test it on a phone and with a keyboard.",
@@ -37,6 +39,8 @@
   },
   {
     "id": "window-portrait",
+    "access": "paid",
+    "price": 5,
     "title": "Take a portrait by a window",
     "topic": "Photography",
     "description": "Practice shaping soft daylight with the angle and distance of your subject.",
@@ -73,6 +77,8 @@
   },
   {
     "id": "short-video",
+    "access": "paid",
+    "price": 5,
     "title": "Make a 30-second video",
     "topic": "Content creation",
     "description": "Turn one useful idea into a short video with a clear opening, demonstration, and result.",

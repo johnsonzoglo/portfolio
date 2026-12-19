@@ -1,4 +1,4 @@
-import { createProductThumbnail, readMarketCart, saveMarketCart } from './market-cart.js';
+import { animateCartAddition, connectCartNavigation, createProductThumbnail, readMarketCart, saveMarketCart } from './market-cart.js';
 
 const grid = document.querySelector('#productGrid');
 const filters = [...document.querySelectorAll('.filter')];
@@ -8,21 +8,24 @@ const resultCount = document.querySelector('#resultCount');
 const drawer = document.querySelector('#cartDrawer');
 const overlay = document.querySelector('#cartOverlay');
 const cartTrigger = document.querySelector('#cartTrigger');
+const floatingCart = document.querySelector('#floatingCart');
+const cartNavigation = connectCartNavigation(cartTrigger, floatingCart);
 const cartClose = document.querySelector('#cartClose');
 const cartItems = document.querySelector('#cartItems');
 const cartEmpty = document.querySelector('#cartEmpty');
-const cartCount = document.querySelector('#cartCount');
+const cartItemCount = document.querySelector('#cartItemCount');
 const cartTotal = document.querySelector('#cartTotal');
 const cartFooter = document.querySelector('#cartFooter');
 const notice = document.querySelector('#marketNotice');
 const noticeText = document.querySelector('#marketNoticeText');
+const noticeMark = notice.querySelector('.market-notice-mark');
 const cartStatus = document.querySelector('#cartStatus');
 const details = document.querySelector('#marketProductDialog');
 const detailAdd = details.querySelector('[data-product-add]');
 const detailCart = details.querySelector('[data-product-cart]');
 const detailLink = details.querySelector('[data-product-link]');
 const detailStatus = details.querySelector('.market-product-status');
-const pageRegions = document.querySelectorAll('.shop-header, .shop-page > main');
+const pageRegions = document.querySelectorAll('.shop-header, .shop-page > main, #floatingCart');
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', trailingZeroDisplay: 'stripIfInteger' });
 
 let products = [];
@@ -102,6 +105,7 @@ function showProduct(product) {
   availability.textContent = state === 'available' ? product.stock + ' available' : stock;
   details.querySelector('[data-product-description]').replaceChildren(...descriptionBlocks(product.description));
   detailAdd.textContent = productAction(product);
+  detailAdd.classList.remove('cart-added');
   detailAdd.disabled = product.stock <= 0;
   detailCart.hidden = !cart.some(item => item.id === product.id);
   detailStatus.textContent = '';
@@ -160,24 +164,29 @@ function renderCart() {
     <div class="cart-item">
       <div class="cart-item-photo"></div>
       <div class="cart-item-details">
-        <h3><a href="product.html?id=${encodeURIComponent(product.id)}">${esc(product.name)}</a></h3>
-        <p>${money(product.price)} each</p>
-        <div class="qty">
-          <button type="button" aria-label="Decrease quantity" data-qty="-1" data-id="${esc(product.id)}">−</button>
-          <span>${quantity}</span>
-          <button type="button" aria-label="Increase quantity" data-qty="1" data-id="${esc(product.id)}" aria-disabled="${quantity >= product.stock}">+</button>
+        <div class="cart-item-heading">
+          <div><p class="cart-item-category">${esc(product.category)}</p><h3><a href="product.html?id=${encodeURIComponent(product.id)}">${esc(product.name)}</a></h3></div>
+          <button class="cart-remove" type="button" data-remove="${esc(product.id)}" aria-label="Remove ${esc(product.name)} from cart">Remove</button>
         </div>
-      </div>
-      <div class="cart-item-end">
-        <strong>${money(product.price * quantity)}</strong>
-        <button type="button" data-remove="${esc(product.id)}" aria-label="Remove ${esc(product.name)} from cart">Remove</button>
+        <p class="cart-unit-price">${money(product.price)} each</p>
+        <div class="cart-item-bottom">
+          <div class="qty">
+            <button type="button" aria-label="Decrease quantity of ${esc(product.name)}" data-qty="-1" data-id="${esc(product.id)}">−</button>
+            <span>${quantity}</span>
+            <button type="button" aria-label="Increase quantity of ${esc(product.name)}" data-qty="1" data-id="${esc(product.id)}" aria-disabled="${quantity >= product.stock}">+</button>
+          </div>
+          <strong class="cart-line-total">${money(product.price * quantity)}</strong>
+        </div>
       </div>
     </div>`).join('');
   for (const [index, slot] of cartItems.querySelectorAll('.cart-item-photo').entries()) {
     slot.append(createProductThumbnail(rows[index].product));
   }
-  cartCount.textContent = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const quantity = cart.reduce((sum, item) => sum + item.quantity, 0);
+  cartNavigation.setCount(quantity);
+  cartItemCount.textContent = `${quantity} ${quantity === 1 ? 'item' : 'items'}`;
   cartTotal.textContent = money(rows.reduce((sum, row) => sum + row.product.price * row.quantity, 0));
+  cartItems.hidden = rows.length === 0;
   cartEmpty.hidden = rows.length > 0;
   cartFooter.hidden = rows.length === 0;
   try {
@@ -187,9 +196,11 @@ function renderCart() {
   }
 }
 
-function showNotice(message) {
+function showNotice({ message, added }) {
   noticeText.textContent = message;
   cartStatus.textContent = message;
+  notice.dataset.result = added ? 'added' : 'unavailable';
+  noticeMark.textContent = added ? '✓' : '!';
   notice.hidden = false;
   clearTimeout(noticeTimer);
   noticeTimer = setTimeout(() => {
@@ -198,12 +209,14 @@ function showNotice(message) {
 }
 
 function openCart() {
+  if (!drawer.inert) return;
   focusBeforeCart = document.activeElement;
   for (const region of pageRegions) region.inert = true;
   drawer.inert = false;
   drawer.classList.add('open');
   overlay.classList.add('open');
   cartTrigger.setAttribute('aria-expanded', 'true');
+  floatingCart.setAttribute('aria-expanded', 'true');
   document.body.classList.add('market-cart-open');
   cartClose.focus();
   notice.hidden = true;
@@ -216,8 +229,10 @@ function closeCart() {
   overlay.classList.remove('open');
   for (const region of pageRegions) region.inert = false;
   cartTrigger.setAttribute('aria-expanded', 'false');
+  floatingCart.setAttribute('aria-expanded', 'false');
   document.body.classList.remove('market-cart-open');
-  const returnTo = focusBeforeCart?.isConnected && !notice.contains(focusBeforeCart) ? focusBeforeCart : cartTrigger;
+  const returnTo = focusBeforeCart?.isConnected && focusBeforeCart.getClientRects().length && !notice.contains(focusBeforeCart)
+    ? focusBeforeCart : cartNavigation.target();
   returnTo.focus();
 }
 
@@ -232,13 +247,13 @@ sort.addEventListener('change', renderProducts);
 
 function addProduct(product) {
   const cartItem = cart.find(item => item.id === product.id);
-  if (cartItem?.quantity >= product.stock) {
-    return `All available units of ${product.name} are already in your cart.`;
+  if ((cartItem?.quantity || 0) >= product.stock) {
+    return { added: false, message: `All available units of ${product.name} are already in your cart.` };
   }
   if (cartItem) cartItem.quantity++;
   else cart.push({ id: product.id, quantity: 1 });
   renderCart();
-  return `${product.name} added to your cart.`;
+  return { added: true, message: `${product.name} added to your cart.` };
 }
 
 grid.addEventListener('click', event => {
@@ -251,9 +266,15 @@ grid.addEventListener('click', event => {
   }
   const button = event.target.closest('.add-cart, [data-details]');
   if (!button || button.disabled) return;
-  const product = products.find(item => item.id === button.closest('.product').dataset.id);
+  const card = button.closest('.product');
+  const product = products.find(item => item.id === card.dataset.id);
   if (button.hasAttribute('data-details')) showProduct(product);
-  else showNotice(addProduct(product));
+  else {
+    const result = addProduct(product);
+    showNotice(result);
+    if (result.added) animateCartAddition(product, button, card.querySelector('.market-card-photo'), cartNavigation.target());
+    else button.classList.remove('cart-added');
+  }
 });
 
 details.querySelector('.market-product-close').addEventListener('click', () => details.close());
@@ -264,8 +285,11 @@ details.addEventListener('close', () => {
   document.body.classList.remove('market-product-open');
 });
 detailAdd.addEventListener('click', () => {
-  detailStatus.textContent = addProduct(selectedProduct);
+  const result = addProduct(selectedProduct);
+  detailStatus.textContent = result.message;
   detailCart.hidden = false;
+  if (result.added) animateCartAddition(selectedProduct, detailAdd, details.querySelector('.market-product-visual'), detailCart);
+  else detailAdd.classList.remove('cart-added');
 });
 detailCart.addEventListener('click', () => {
   details.close();
@@ -290,8 +314,10 @@ cartItems.addEventListener('click', event => {
 });
 
 cartTrigger.addEventListener('click', openCart);
+floatingCart.addEventListener('click', openCart);
 document.querySelector('#viewCart').addEventListener('click', openCart);
 document.querySelector('#continueBrowsing').addEventListener('click', closeCart);
+drawer.querySelector('[data-close-cart]').addEventListener('click', closeCart);
 cartClose.addEventListener('click', closeCart);
 overlay.addEventListener('click', closeCart);
 document.addEventListener('keydown', event => {
@@ -310,18 +336,35 @@ document.addEventListener('keydown', event => {
   }
 });
 
+function normalizeCart(savedCart) {
+  const currentCart = new Map();
+  for (const { id, quantity } of savedCart) {
+    const product = products.find(item => item.id === id);
+    if (product?.stock > 0) currentCart.set(id, Math.min(product.stock, (currentCart.get(id) || 0) + quantity));
+  }
+  return [...currentCart].map(([id, quantity]) => ({ id, quantity }));
+}
+
+function refreshSavedCart() {
+  if (!loaded) return;
+  cart = normalizeCart(readMarketCart());
+  renderCart();
+}
+
+window.addEventListener('pageshow', event => {
+  if (event.persisted) refreshSavedCart();
+});
+window.addEventListener('storage', event => {
+  if (event.key === 'jz-market-cart' || event.key === null) refreshSavedCart();
+});
+
 renderProducts();
 fetch('/api/products').then(response => {
   if (!response.ok) throw new Error('Product catalog unavailable.');
   return response.json();
 }).then(data => {
   products = data;
-  const currentCart = new Map();
-  for (const { id, quantity } of cart) {
-    const product = products.find(item => item.id === id);
-    if (product?.stock > 0) currentCart.set(id, Math.min(product.stock, (currentCart.get(id) || 0) + quantity));
-  }
-  cart = [...currentCart].map(([id, quantity]) => ({ id, quantity }));
+  cart = normalizeCart(cart);
   loaded = true;
   renderProducts();
   renderCart();

@@ -224,7 +224,7 @@ const viewMeta = {
   orders: ['Orders', 'Market'],
   streams: ['Streams', 'Content'],
   portfolio: ['Portfolio previews', 'Content'],
-  academy: ['Academy courses', 'Content'],
+  academy: ['Academy management', 'Content'],
   operations: ['Operations', 'Market'],
   support: ['Customer inbox', 'Support'],
   updates: ['Site updates', 'Support'],

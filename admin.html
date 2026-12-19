@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="academy.css">
   <link rel="stylesheet" href="portfolio-admin.css">
   <link rel="stylesheet" href="admin-workspace.css">
+  <link rel="stylesheet" href="academy-admin-workspace.css">
   <link rel="stylesheet" href="support.css">
   <link rel="stylesheet" href="page-transition.css">
 </head>
@@ -66,7 +67,7 @@
         <section class="admin-nav-group" aria-labelledby="content-nav">
           <h2 id="content-nav">Content</h2>
           <a class="nav-item" href="#portfolio" data-view="portfolio"><i data-lucide="images" aria-hidden="true"></i><span>Portfolio previews</span></a>
-          <a class="nav-item" href="#academy" data-view="academy"><i data-lucide="book-open" aria-hidden="true"></i><span>Academy courses</span><b id="newLessonRequests" hidden></b></a>
+          <a class="nav-item" href="#academy" data-view="academy"><i data-lucide="book-open" aria-hidden="true"></i><span>Academy</span><b id="newLessonRequests" hidden></b></a>
           <a class="nav-item" href="#streams" data-view="streams"><i data-lucide="clapperboard" aria-hidden="true"></i><span>Streams</span></a>
         </section>
         <section class="admin-nav-group" aria-labelledby="support-nav">
@@ -132,7 +133,7 @@
             <div class="section-heading"><h2 id="content-tools-title">Content shortcuts</h2></div>
             <div class="admin-content-links">
               <a href="#portfolio"><i data-lucide="images" aria-hidden="true"></i><span><strong>Portfolio previews</strong><small>Manage images and video</small></span><span aria-hidden="true">↗</span></a>
-              <a href="#academy"><i data-lucide="book-open" aria-hidden="true"></i><span><strong>Academy courses</strong><small>Edit and publish lessons</small></span><span aria-hidden="true">↗</span></a>
+              <a href="#academy"><i data-lucide="book-open" aria-hidden="true"></i><span><strong>Academy</strong><small>Courses, learners and payments</small></span><span aria-hidden="true">↗</span></a>
               <a href="#streams"><i data-lucide="clapperboard" aria-hidden="true"></i><span><strong>Streams</strong><small>Manage the replay library</small></span><span aria-hidden="true">↗</span></a>
             </div>
           </section>
@@ -211,29 +212,44 @@
       <section class="app-view admin-tool-view" id="academyView" aria-labelledby="viewTitle"></section>
       <template id="academyTemplate">
         <div class="admin-tool-surface academy-admin-page">
-          <p id="academyAdminStatus" role="status">Loading courses…</p>
-          <section class="academy-editor-card academy-request-inbox" aria-labelledby="academyRequestsTitle">
-            <header>
-              <div><h2 id="academyRequestsTitle">Lesson purchase requests</h2><p id="academyRequestsStatus" role="status">Loading requests…</p></div>
-              <button id="refreshAcademyRequests" type="button" class="academy-control">Refresh</button>
-            </header>
-            <ul id="academyRequestList"></ul>
-          </section>
+          <div class="academy-admin-metrics" aria-label="Academy overview">
+            <article><span>Published courses</span><strong id="academyMetricCourses">—</strong><small id="academyMetricCourseMix">Loading catalog</small></article>
+            <article><span>Learner accounts</span><strong id="academyMetricLearners">—</strong><small id="academyMetricLearning">Loading learners</small></article>
+            <article><span>Awaiting payment</span><strong id="academyMetricPending">—</strong><small>Purchase requests</small></article>
+            <article><span>Course sales</span><strong id="academyMetricSales">—</strong><small id="academyMetricSalesCount">Confirmed full-course payments</small></article>
+          </div>
+          <div class="academy-admin-toolbar">
+            <nav class="academy-admin-tabs" aria-label="Academy management">
+              <button type="button" data-academy-tab="courses" aria-pressed="true">Courses</button>
+              <button type="button" data-academy-tab="learners" aria-pressed="false">Learners <span id="academyLearnerTabCount">0</span></button>
+              <button type="button" data-academy-tab="payments" aria-pressed="false">Payments <span id="academyPaymentTabCount" hidden>0</span></button>
+            </nav>
+            <button id="refreshAcademyRequests" type="button" class="academy-control">Refresh Academy</button>
+          </div>
+          <p class="academy-admin-status" id="academyAdminStatus" role="status">Loading Academy…</p>
+          <section data-academy-panel="courses" aria-label="Courses">
           <div class="academy-editor-layout" id="academyEditor" hidden>
-          <section class="academy-editor-card" aria-labelledby="courseListTitle">
-          <h2 id="courseListTitle">Courses</h2>
-          <button class="academy-control academy-primary" type="button" id="newCourse">New course</button>
+          <section class="academy-editor-card academy-catalog-admin" aria-labelledby="courseListTitle">
+          <header class="academy-panel-heading"><div><h2 id="courseListTitle">Course catalog</h2><p id="academyCourseResult">0 courses</p></div><button class="academy-control academy-primary" type="button" id="newCourse">+ New course</button></header>
+          <div class="academy-admin-filters academy-course-filters">
+            <input id="academyCourseSearch" type="search" aria-label="Search courses" placeholder="Search courses">
+            <select id="academyCourseFilter" aria-label="Filter courses"><option value="all">All courses</option><option value="published">Published</option><option value="draft">Drafts</option><option value="free">Free courses</option><option value="paid">Paid courses</option></select>
+          </div>
           <ul id="adminCourseList"></ul>
           </section>
           <form class="academy-editor-card academy-course-form" id="academyCourseForm">
-          <h2 id="formTitle">New course</h2>
+          <header class="academy-panel-heading academy-editor-heading"><h2 id="formTitle">New course</h2><span id="academyEditorState" class="academy-admin-badge" data-tone="neutral">Draft</span></header>
           <div class="academy-editor-fields">
           <label>Title <input name="title" maxlength="100" required></label>
           <label>Topic <input name="topic" maxlength="60" required></label>
           </div>
           <label>Description <textarea name="description" maxlength="500" rows="3" required></textarea></label>
+          <div class="academy-editor-fields">
+          <label>Course access <select name="access"><option value="free">Free course</option><option value="paid">Paid course</option></select></label>
+          <label data-course-price hidden>Full course price (USD) <input name="price" type="number" min="0.01" max="10000" step="0.01"></label>
+          </div>
           <label class="academy-publish"><input type="checkbox" name="published"> Published in the Academy</label>
-          <h3>Lessons</h3>
+          <div class="academy-editor-lessons-heading"><h3>Lessons</h3><span id="academyLessonCount">0 lessons</span></div>
           <div id="courseLessonFields"></div>
           <div class="academy-lesson-actions">
           <button class="academy-control" id="addCourseLesson" type="button">Add lesson</button>
@@ -242,25 +258,48 @@
           <p id="courseSaveStatus" role="status"></p>
           </form>
           </div>
+          </section>
+          <section data-academy-panel="learners" aria-label="Learners" hidden>
+            <div class="academy-learners-layout">
+              <section class="academy-editor-card academy-learner-directory" aria-labelledby="academyLearnersTitle">
+                <header class="academy-panel-heading"><div><h2 id="academyLearnersTitle">Learner accounts</h2><p id="academyLearnerResult">0 learners</p></div></header>
+                <div class="academy-admin-filters"><input id="academyLearnerSearch" type="search" aria-label="Search learner accounts" placeholder="Search name or email"><select id="academyLearnerFilter" aria-label="Filter learner accounts"><option value="all">All learners</option><option value="started">Started learning</option><option value="paid">With paid access</option><option value="new">Not started</option></select></div>
+                <ul id="academyLearnerList" class="academy-learner-list"></ul>
+              </section>
+              <section class="academy-editor-card academy-learner-detail" aria-labelledby="academyLearnerDetailTitle">
+                <h2 id="academyLearnerDetailTitle">Learner details</h2>
+                <div id="academyLearnerPlaceholder" class="academy-admin-empty"><p>Select a learner to review their course access and progress.</p></div>
+                <div id="academyLearnerDetail" hidden></div>
+              </section>
+            </div>
+          </section>
+          <section data-academy-panel="payments" aria-label="Payments" hidden>
+            <section class="academy-editor-card academy-request-inbox" aria-labelledby="academyRequestsTitle">
+              <header class="academy-panel-heading"><div><h2 id="academyRequestsTitle">Course payments</h2><p id="academyPaymentResult">0 requests</p></div></header>
+              <div class="academy-admin-filters"><input id="academyPaymentSearch" type="search" aria-label="Search purchase requests" placeholder="Search course, name or email"><select id="academyPaymentFilter" aria-label="Filter purchase requests"><option value="all">All payments</option><option value="pending">Awaiting payment</option><option value="paid">Confirmed</option><option value="handled">Handled</option></select></div>
+              <p id="academyRequestsStatus" class="academy-admin-status" role="status"></p>
+              <ul id="academyRequestList" class="academy-payment-list"></ul>
+            </section>
+          </section>
+          <dialog id="academyPaymentDialog" class="academy-payment-dialog" aria-labelledby="academyPaymentDialogTitle">
+            <h2 id="academyPaymentDialogTitle">Confirm course payment</h2>
+            <p>Confirm that you have received the payment before unlocking the course for this learner.</p>
+            <div id="academyPaymentDialogDetails" class="academy-payment-dialog-details"></div>
+            <form method="dialog"><button type="submit" value="cancel" class="academy-control">Cancel</button><button type="submit" value="confirm" class="academy-control academy-primary">Confirm payment</button></form>
+          </dialog>
           <template id="lessonFieldsTemplate">
           <fieldset>
           <legend></legend>
           <div class="academy-editor-fields">
           <label>Lesson title <input name="lessonTitle" maxlength="100" required></label>
           <label>Video length <input name="lessonDuration" maxlength="30" placeholder="5 min"></label>
-          <label>Access
-          <select name="lessonAccess"><option value="free">Free</option><option value="paid">Paid</option></select>
-          </label>
-          <label data-lesson-price hidden>Price in USD <input name="lessonPrice" type="number" min="0.01" max="10000" step="0.01"></label>
           </div>
           <label>Lesson video <input name="lessonVideoFile" type="file" accept="video/mp4,video/webm"></label>
           <p class="academy-video-status" data-video-status role="status"></p>
           <label>Optional lesson notes or transcript <textarea name="lessonContent" rows="4" maxlength="6000"></textarea></label>
           <div class="academy-lesson-actions">
-          <button class="academy-control" type="button" data-issue-code hidden>Create access code</button>
           <button class="academy-control" type="button" data-remove-lesson>Remove lesson</button>
           </div>
-          <label class="academy-issued-code" hidden>Share this code after confirming payment <input name="issuedCode" type="text" readonly></label>
           </fieldset>
           </template>
         </div>

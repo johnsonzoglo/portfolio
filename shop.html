@@ -12,6 +12,7 @@
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1841852553167828" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="interface.css">
   <link rel="stylesheet" href="market-experience.css">
+  <link rel="stylesheet" href="cart-design.css">
   <link rel="stylesheet" href="support.css">
   <script type="module" src="support-widget.js"></script>
   <link rel="stylesheet" href="page-transition.css">
@@ -22,7 +23,7 @@
   <header class="site-header shop-header">
     <a class="brand" href="index.html"><img class="site-logo" src="assets/jz-logo.png" alt="JZ" width="42" height="42"><i>MARKET</i></a>
     <nav class="nav" aria-label="Main navigation"><a href="index.html">Portfolio</a><a href="learn.html">Academy</a><a href="shop.html" aria-current="page">Market</a><a href="streams.html">Streams</a></nav>
-    <button class="cart-trigger" id="cartTrigger" type="button" aria-controls="cartDrawer" aria-expanded="false">My cart <span id="cartCount">0</span></button>
+    <button class="cart-trigger cart-nav-button" id="cartTrigger" type="button" aria-controls="cartDrawer" aria-expanded="false"><i class="cart-bag-icon" aria-hidden="true"></i> My cart <span class="cart-count" id="cartCount" data-cart-count>0</span></button>
   </header>
   <main>
     <section class="shop-hero market-hero">
@@ -97,13 +98,23 @@
       </div>
     </div>
   </dialog>
-  <div class="market-notice" id="marketNotice" hidden><p id="marketNoticeText"></p><button id="viewCart" type="button">View cart →</button></div>
+  <button class="market-floating-cart" id="floatingCart" type="button" aria-controls="cartDrawer" aria-expanded="false" hidden><i class="cart-bag-icon" aria-hidden="true"></i> My cart <span class="cart-count" data-cart-count>0</span></button>
+  <div class="market-notice" id="marketNotice" hidden><span class="market-notice-mark" aria-hidden="true"></span><p id="marketNoticeText"></p><button id="viewCart" type="button">View cart →</button></div>
   <span class="market-visually-hidden" id="cartStatus" role="status"></span>
   <aside class="cart-drawer" id="cartDrawer" role="dialog" aria-modal="true" aria-labelledby="cartTitle" inert>
-    <div class="cart-top"><h2 id="cartTitle">Your cart</h2><button id="cartClose" type="button" aria-label="Close cart">×</button></div>
+    <div class="cart-top">
+      <div class="cart-heading"><span class="cart-heading-icon" aria-hidden="true"><i class="cart-bag-icon"></i></span><div><h2 id="cartTitle">Your cart</h2><p id="cartItemCount" aria-live="polite">0 items</p></div></div>
+      <button id="cartClose" type="button" aria-label="Close cart">×</button>
+    </div>
     <div class="cart-items" id="cartItems"></div>
-    <div class="cart-empty" id="cartEmpty"><span aria-hidden="true">🛒</span><p>Your cart is empty.</p><button type="button" id="continueBrowsing">Keep browsing</button></div>
-    <div class="cart-footer" id="cartFooter" hidden><div><span>Estimated total</span><strong id="cartTotal">$0</strong></div><a id="checkoutLink" href="checkout.html">Review order →</a><small>Johnson confirms your order before payment.</small></div>
+    <div class="cart-empty" id="cartEmpty"><span class="cart-empty-icon" aria-hidden="true"><i class="cart-bag-icon"></i></span><h3>Your cart is empty</h3><p>Explore the Market to find something you like.</p><button type="button" id="continueBrowsing">Keep browsing →</button></div>
+    <div class="cart-footer" id="cartFooter" hidden>
+      <div class="cart-subtotal"><span>Estimated subtotal</span><strong id="cartTotal">$0</strong></div>
+      <p>Delivery and any discounts or tax are calculated at checkout.</p>
+      <a id="checkoutLink" href="checkout.html">Review order <span aria-hidden="true">→</span></a>
+      <button class="cart-continue" type="button" data-close-cart>Continue shopping</button>
+      <small>Payment comes after your order is confirmed.</small>
+    </div>
   </aside>
   <div class="cart-overlay" id="cartOverlay" aria-hidden="true"></div>
   <script src="script.js"></script><script type="module" src="shop.js"></script>

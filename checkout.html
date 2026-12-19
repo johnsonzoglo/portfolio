@@ -13,61 +13,96 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="interface.css">
   <link rel="stylesheet" href="checkout.css">
+  <link rel="stylesheet" href="checkout-experience.css">
   <link rel="stylesheet" href="support.css">
   <script type="module" src="support-widget.js"></script>
   <link rel="stylesheet" href="page-transition.css">
 </head>
-<body class="checkout-page">
+<body class="checkout-page checkout-flow">
   <script src="page-transition.js"></script>
   <header class="checkout-header">
     <a class="brand" href="shop.html"><img class="site-logo" src="assets/jz-logo.png" alt="JZ" width="42" height="42"><i>MARKET</i></a>
-    <a class="checkout-back" href="shop.html#catalog">← Continue shopping</a>
+    <a class="checkout-back" id="checkoutBack" href="shop.html?cart=open#catalog">← Back to cart</a>
   </header>
   <main class="checkout-shell">
     <header class="checkout-intro">
       <h1 id="checkoutTitle">Checkout</h1>
-      <p>Review your items and send an order request.</p>
+      <p id="checkoutIntroText">Review your order, enter your details, and choose how you want to receive and pay for it.</p>
     </header>
     <section class="checkout-details" aria-labelledby="checkoutTitle">
       <form id="checkoutForm">
-        <fieldset>
+        <fieldset class="checkout-card">
           <legend>Contact details</legend>
-          <div class="field-grid">
-            <label>Full name <input name="name" required autocomplete="name"></label>
-            <label>Email address <input name="email" type="email" required autocomplete="email"></label>
-            <label>Phone / WhatsApp <input name="phone" type="tel" required autocomplete="tel"></label>
+          <p class="checkout-card-note">We'll use these details to confirm your order.</p>
+          <div class="field-grid checkout-contact-grid">
+            <label class="checkout-full-field">Full name <input name="name" required autocomplete="name" maxlength="100" placeholder="Your full name"></label>
+            <label>Email address <input name="email" type="email" required autocomplete="email" maxlength="254" placeholder="you@example.com"></label>
+            <label>Phone / WhatsApp <input name="phone" type="tel" required autocomplete="tel" maxlength="40" placeholder="Your phone number"></label>
           </div>
         </fieldset>
-        <fieldset>
-          <legend>Delivery and payment</legend>
-          <div class="field-grid">
-            <label>Delivery method <select name="deliveryZone" id="deliveryZone"></select></label>
-            <label>Payment method <select name="paymentMethod"><option value="cash">Cash on delivery / collection</option><option value="bank">Bank transfer after confirmation</option></select></label>
-          </div>
-          <label>Delivery address <textarea name="address" required rows="3" autocomplete="street-address"></textarea></label>
-          <div class="field-grid">
-            <label>Discount code <input name="discountCode" placeholder="Optional"></label>
-            <label>Order note <textarea name="note" rows="2" placeholder="Optional"></textarea></label>
+        <fieldset class="checkout-card">
+          <legend>Delivery or collection</legend>
+          <label>Delivery method <select name="deliveryZone" id="deliveryZone" required><option value="">Loading delivery options…</option></select></label>
+          <label>Address / collection details <textarea name="address" required rows="3" autocomplete="street-address" maxlength="500" placeholder="Enter an address or your preferred pickup location"></textarea></label>
+        </fieldset>
+        <fieldset class="checkout-card">
+          <legend>Payment method</legend>
+          <p class="checkout-card-note">Your payment is arranged after Johnson confirms your order.</p>
+          <div class="checkout-payment-options">
+            <label class="checkout-payment-option">
+              <input type="radio" name="paymentMethod" value="cash" checked>
+              <span><strong>Cash on delivery / collection</strong><small>Pay when you receive your order.</small></span>
+            </label>
+            <label class="checkout-payment-option">
+              <input type="radio" name="paymentMethod" value="bank">
+              <span><strong>Bank transfer</strong><small>Receive transfer instructions after confirmation.</small></span>
+            </label>
           </div>
         </fieldset>
-        <label class="agreement"><input type="checkbox" required> I confirm my contact and delivery information is correct.</label>
-        <p id="checkoutMessage" role="status"></p>
-        <button class="place-order" type="submit" disabled>Place order request <span aria-hidden="true">↗</span></button>
+        <details class="checkout-card checkout-extras">
+          <summary>Discount code or order note <span>Optional</span></summary>
+          <div class="checkout-extras-fields">
+            <label>Discount code <input name="discountCode" placeholder="Enter a code"></label>
+            <label>Order note <textarea name="note" rows="2" maxlength="500" placeholder="Anything we should know?"></textarea></label>
+          </div>
+        </details>
+        <div class="checkout-card checkout-submit-card">
+          <label class="agreement"><input type="checkbox" required><span>I confirm my contact and delivery information is correct.</span></label>
+          <p id="checkoutMessage" role="status"></p>
+          <button class="place-order" type="submit" disabled><span id="checkoutSubmitLabel">Place order request</span><span class="checkout-submit-icon" aria-hidden="true">→</span></button>
+        </div>
       </form>
-      <div class="order-success" id="orderSuccess" role="status">
-        <small>Order received</small>
-        <h2>Thank you.</h2>
-        <p>Your order number is <b id="orderNumber"></b>. Johnson will contact you to confirm availability, delivery, and payment.</p>
+      <div class="checkout-card checkout-empty" id="checkoutEmpty" hidden>
+        <span class="checkout-empty-mark" aria-hidden="true">+</span>
+        <h2>Your cart is empty</h2>
+        <p>Find something you like in the Market, then come back to checkout.</p>
+        <a class="checkout-action" href="shop.html#catalog">Explore the Market →</a>
+      </div>
+      <div class="order-success checkout-card" id="orderSuccess" role="status" tabindex="-1">
+        <span class="checkout-success-mark" aria-hidden="true">✓</span>
+        <h2>Order request received</h2>
+        <p>Thank you! Johnson will contact you to confirm availability, delivery, and payment.</p>
+        <div class="checkout-order-number"><small>Order number</small><b id="orderNumber"></b></div>
         <p id="orderReceiptStatus"></p>
-        <a id="orderTrackingLink" href="order.html" class="btn btn-bright">Track this order</a>
-        <a href="shop.html" class="btn">Return to Market</a>
+        <div class="checkout-success-actions"><a id="orderTrackingLink" href="order.html" class="checkout-action">Track this order →</a><a href="shop.html" class="checkout-secondary-action">Return to Market</a></div>
       </div>
     </section>
-    <aside aria-labelledby="orderTitle">
-      <div class="summary-top"><h2 id="orderTitle">Your order</h2><span id="summaryCount">0 items</span></div>
-      <div id="summaryItems" aria-live="polite"></div>
-      <div class="summary-total"><span>Product subtotal</span><strong id="summaryTotal">$0</strong></div>
-      <small>Delivery, discounts, and configured tax are calculated when you place your order request. Payment comes after confirmation.</small>
+    <aside class="checkout-summary" aria-labelledby="orderTitle">
+      <div class="summary-top"><div><h2 id="orderTitle">Order summary</h2><p id="summaryCount" aria-live="polite">Loading items…</p></div><a id="editCart" href="shop.html?cart=open#catalog">Edit cart</a></div>
+      <div class="checkout-summary-body">
+        <p id="summaryLoading" class="summary-message">Loading your order…</p>
+        <div id="summaryItems" aria-live="polite"></div>
+        <div class="summary-pricing" id="summaryPricing" hidden>
+          <div class="summary-cost"><span>Product subtotal</span><strong id="summaryTotal">$0</strong></div>
+          <div id="summaryEstimateCosts">
+            <div class="summary-cost"><span>Delivery</span><strong id="summaryDelivery">$0</strong></div>
+            <div class="summary-cost" id="summaryTaxRow"><span>Estimated tax</span><strong id="summaryTax">$0</strong></div>
+          </div>
+          <div class="summary-total"><span id="summaryEstimateLabel">Estimated total</span><strong id="summaryEstimate">$0</strong></div>
+          <p class="summary-note" id="summaryNote">Any valid discount is applied when you place your order request.</p>
+        </div>
+        <div class="checkout-payment-note"><span aria-hidden="true">✓</span><p>Payment comes after your order is confirmed.</p></div>
+      </div>
     </aside>
   </main>
   <script type="module" src="checkout.js"></script>

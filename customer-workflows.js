@@ -145,10 +145,11 @@ module.exports = function customerWorkflows(directory, env = process.env, reques
   const orderEmail = order => mail('order-' + order.id, order.customer.email, 'JZ Market order ' + order.number,
     'We received your order request. Use this private link to check payment and delivery status:\n' + origin + orderPath(order));
   const readOrderId = value => verifyLink('order', value);
+  const courseRoot = course => '/api/academy/courses/' + course + '/';
   const lessonRoot = (course, lesson) => '/api/academy/courses/' + course + '/lessons/' + lesson + '/';
-  const lessonPath = payment => '/learn.html#course/' + payment.courseId + '/' + payment.lessonId;
+  const lessonPath = payment => '/learn.html#course/' + payment.courseId + (payment.scope === 'course' ? '' : '/' + payment.lessonId);
   const accessCode = payment => signedLink('lesson', payment.id);
-  const accessPath = payment => lessonPath(payment) + '?access=' + accessCode(payment);
+  const accessPath = payment => lessonPath(payment) + (payment.scope === 'course' ? '' : '?access=' + accessCode(payment));
   async function existingPayment(id) {
     const items = await purchases.read();
     return Object.hasOwn(items, id) ? items[id] : undefined;
@@ -167,7 +168,32 @@ module.exports = function customerWorkflows(directory, env = process.env, reques
   const rememberLesson = (req, res, course, lesson, code) =>
     setCookie(req, res, 'jz-lesson', code, lessonRoot(course.id, lesson.id), 365 * 24 * 60 * 60);
 
+  async function paidCoursePayments() {
+    return Object.values(await purchases.read()).filter(payment => payment.scope === 'course' && payment.status === 'paid')
+      .map(({ learnerId, courseId, source, amount, paidAt }) => ({ learnerId, courseId, source, amount, paidAt }));
+  }
+
+  async function courseAccess(learner, course) {
+    if (!learner) return false;
+    if (course.access === 'free' || learner.legacyCourses?.includes(course.id)) return true;
+    return (await paidCoursePayments()).some(payment => payment.courseId === course.id && payment.learnerId === learner.id);
+  }
+
+  async function legacyCourseAccess(code, course, learner) {
+    if (typeof code !== 'string' || !code || code.length > 102) return false;
+    const hash = crypto.createHash('sha256').update(code).digest('hex');
+    if (course.lessons.some(lesson => lesson.accessHashes?.includes(hash))) return true;
+    const id = verifyLink('lesson', code);
+    const payment = id && await existingPayment(id);
+    return Boolean(payment && payment.scope !== 'course' && payment.status === 'paid' && payment.courseId === course.id &&
+      course.lessons.some(lesson => lesson.id === payment.lessonId) && payment.email?.toLowerCase() === learner.email);
+  }
+
   async function deliverAccess(payment) {
+    if (payment.scope === 'course') {
+      return mail('course-' + payment.id, payment.email, 'Your JZ Academy course is ready',
+        payment.title + '\n\nSign in to your Academy account to start the course:\n' + origin + accessPath(payment));
+    }
     return mail('lesson-' + payment.id, payment.email, 'Your JZ Academy lesson is ready',
       payment.title + '\n\nOpen your private access link:\n' + origin + accessPath(payment));
   }
@@ -175,8 +201,9 @@ module.exports = function customerWorkflows(directory, env = process.env, reques
   async function confirmManual(item) {
     const payment = await purchases.change(items => {
       items[item.id] ??= {
-        id: item.id, courseId: item.courseId, lessonId: item.lessonId,
-        title: item.lessonTitle, email: item.email, status: 'paid', source: 'manual', paidAt: new Date().toISOString()
+        id: item.id, courseId: item.courseId,
+        ...(item.scope === 'course' ? { scope: 'course', learnerId: item.learnerId, courseTitle: item.courseTitle, amount: Math.round(item.price * 100), currency: 'usd' } : { lessonId: item.lessonId }),
+        title: item.scope === 'course' ? item.courseTitle : item.lessonTitle, email: item.email, status: 'paid', source: 'manual', paidAt: new Date().toISOString()
       };
       return items[item.id];
     });
@@ -193,24 +220,39 @@ module.exports = function customerWorkflows(directory, env = process.env, reques
     return response.json();
   }
 
-  async function startCheckout(req, res, course, lesson, email) {
-    const folder = lessonRoot(course.id, lesson.id);
+  async function startCheckout(req, res, course, lesson, email, learner = null) {
+    const coursePayment = Boolean(learner);
+    const folder = coursePayment ? courseRoot(course.id) : lessonRoot(course.id, lesson.id);
+    const amount = Math.round((coursePayment ? course.price : lesson.price) * 100);
+    const title = coursePayment ? course.title : lesson.title;
+    const matches = payment => payment?.courseId === course.id && (coursePayment
+      ? payment.scope === 'course' && payment.learnerId === learner.id
+      : payment.scope !== 'course' && payment.lessonId === lesson.id);
     const existingId = verifyLink('checkout', cookie(req, 'jz-checkout'));
     const existing = existingId ? await existingPayment(existingId) : null;
-    if (existing?.status === 'paid' && existing.courseId === course.id && existing.lessonId === lesson.id) {
-      rememberLesson(req, res, course, lesson, accessCode(existing));
+    if (existing?.status === 'paid' && matches(existing)) {
+      if (!coursePayment) rememberLesson(req, res, course, lesson, accessCode(existing));
       return { alreadyPaid: true };
     }
-    const reusable = existing?.status === 'pending' && existing.courseId === course.id && existing.lessonId === lesson.id &&
+    const reusable = existing?.status === 'pending' && matches(existing) && existing.amount === amount &&
       existing.email === email && Date.now() - existing.createdAt < 23 * 60 * 60 * 1000;
     const payment = reusable ? existing : await purchases.change(items => {
+      if (coursePayment) {
+        const paid = Object.values(items).find(item => matches(item) && item.status === 'paid');
+        if (paid) return paid;
+        const pending = Object.values(items).find(item => matches(item) && item.status === 'pending' && item.amount === amount &&
+          Date.now() - item.createdAt < 23 * 60 * 60 * 1000);
+        if (pending) return pending;
+      }
       const id = crypto.randomUUID();
       items[id] = {
-        id, courseId: course.id, courseTitle: course.title, lessonId: lesson.id, title: lesson.title, email,
-        amount: Math.round(lesson.price * 100), currency: 'usd', status: 'pending', source: 'stripe', createdAt: Date.now()
+        id, courseId: course.id, courseTitle: course.title, title, email,
+        ...(coursePayment ? { scope: 'course', learnerId: learner.id, learnerName: learner.name } : { lessonId: lesson.id }),
+        amount, currency: 'usd', status: 'pending', source: 'stripe', createdAt: Date.now()
       };
       return items[id];
     });
+    if (coursePayment && payment.status === 'paid') return { alreadyPaid: true };
     setCookie(req, res, 'jz-checkout', signedLink('checkout', payment.id), folder, 7 * 24 * 60 * 60);
     if (payment.sessionUrl) return { url: payment.sessionUrl };
     const parameters = new URLSearchParams({
@@ -246,14 +288,19 @@ module.exports = function customerWorkflows(directory, env = process.env, reques
       return payment;
     });
   }
-  async function returnFromCheckout(req, res, course, lesson) {
+  async function returnFromCheckout(req, res, course, lesson, learner = null) {
     const id = verifyLink('checkout', cookie(req, 'jz-checkout'));
-    if (!id) return false;
-    let payment = await existingPayment(id);
-    if (!payment || payment.courseId !== course.id || payment.lessonId !== lesson.id || !payment.sessionId) return false;
+    let payment = id ? await existingPayment(id) : null;
+    if (learner && (!payment || payment.scope !== 'course' || payment.learnerId !== learner.id || payment.courseId !== course.id)) {
+      payment = Object.values(await purchases.read()).filter(item => item.scope === 'course' && item.learnerId === learner.id &&
+        item.courseId === course.id && item.sessionId).sort((a, b) => b.createdAt - a.createdAt)[0];
+    }
+    if (!payment || payment.courseId !== course.id || !payment.sessionId || (learner
+      ? payment.scope !== 'course' || payment.learnerId !== learner.id
+      : payment.scope === 'course' || payment.lessonId !== lesson.id)) return false;
     if (payment.status !== 'paid') payment = await settle(await stripe('checkout/sessions/' + encodeURIComponent(payment.sessionId)));
     if (!payment) return false;
-    rememberLesson(req, res, course, lesson, accessCode(payment));
+    if (!learner) rememberLesson(req, res, course, lesson, accessCode(payment));
     await deliverAccess(payment);
     return true;
   }
@@ -277,15 +324,18 @@ module.exports = function customerWorkflows(directory, env = process.env, reques
     return Object.values(await purchases.read()).filter(payment => payment.source === 'stripe' && payment.status === 'paid')
       .map(payment => ({
         id: payment.id, courseId: payment.courseId, courseTitle: payment.courseTitle || 'Academy course',
-        lessonId: payment.lessonId, lessonTitle: payment.title, email: payment.email, name: payment.email,
+        scope: payment.scope, learnerId: payment.learnerId, lessonId: payment.lessonId, lessonTitle: payment.title, email: payment.email, name: payment.learnerName || payment.email,
         price: payment.amount / 100, source: 'stripe', status: 'paid', createdAt: payment.paidAt
       }));
   }
 
   return {
     alert, emailEnabled, stripeEnabled, orderPath, orderEmail, readOrderId, confirmManual, hasAccess, lessonAccess,
-    rememberLesson, startCheckout, returnFromCheckout, webhook, paidCheckouts
+    rememberLesson, startCheckout, returnFromCheckout, webhook, paidCheckouts, paidCoursePayments, courseAccess, legacyCourseAccess,
+    startCourseCheckout: (req, res, course, learner) => startCheckout(req, res, course, null, learner.email, learner),
+    returnFromCourseCheckout: (req, res, course, learner) => returnFromCheckout(req, res, course, null, learner)
   };
 };
 
 module.exports.validEmail = validEmail;
+module.exports.jsonStore = jsonStore;

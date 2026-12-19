@@ -1,4 +1,4 @@
-import { readMarketCart, saveMarketCart } from './market-cart.js';
+import { animateCartAddition, connectCartNavigation, readMarketCart, saveMarketCart } from './market-cart.js';
 import { wireInquiry } from './site-forms.js';
 
 const select = selector => document.querySelector(selector);
@@ -9,6 +9,17 @@ const price = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD
 const photo = select('#listing-photo');
 const gallery = select('#listing-gallery');
 const id = new URLSearchParams(location.search).get('id');
+const cartNavigation = connectCartNavigation(select('#listingCart'), select('#listingFloatingCart'));
+
+function refreshCartCount() {
+  cartNavigation.setCount(readMarketCart().reduce((total, item) => total + item.quantity, 0));
+}
+
+refreshCartCount();
+window.addEventListener('pageshow', refreshCartCount);
+window.addEventListener('storage', event => {
+  if (event.key === 'jz-market-cart' || event.key === null) refreshCartCount();
+});
 
 function imageAddress(value) {
   if (typeof value !== 'string' || !value.trim()) return '';
@@ -59,6 +70,7 @@ function addToCart(product) {
   const cart = readMarketCart();
   const quantity = cart.filter(item => item.id === product.id).reduce((total, item) => total + item.quantity, 0);
   if (quantity >= product.stock) {
+    add.classList.remove('cart-added');
     actionStatus.textContent = 'All available units are already in your cart.';
     return;
   }
@@ -66,10 +78,13 @@ function addToCart(product) {
   next.push({ id: product.id, quantity: quantity + 1 });
   try {
     saveMarketCart(next);
-    actionStatus.textContent = 'Added to your cart.';
   } catch {
     actionStatus.textContent = 'Cart storage is unavailable in this browser.';
+    return;
   }
+  actionStatus.textContent = 'Added to your cart.';
+  refreshCartCount();
+  animateCartAddition(product, add, select('.jz-product-visual'), cartNavigation.target());
 }
 
 function renderVehicle(product) {

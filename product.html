@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="sky-blue.css">
   <link rel="icon" type="image/png" href="assets/jz-logo.png">
   <link rel="stylesheet" href="growth.css">
+  <link rel="stylesheet" href="cart-design.css">
   <script type="module" src="product.js"></script>
   <link rel="stylesheet" href="page-transition.css">
 </head>
@@ -23,7 +24,7 @@
   <script src="page-transition.js"></script>
   <header class="jz-header"><div class="jz-wrap">
     <a class="jz-brand" href="shop.html"><img class="site-logo" src="assets/jz-logo.png" alt="" width="42" height="42"> JZ Market</a>
-    <nav class="jz-nav" aria-label="Market navigation"><a href="shop.html#catalog">Catalog</a><a href="shop.html?cart=open#catalog">My cart</a><a href="order.html">Track an order</a></nav>
+    <nav class="jz-nav" aria-label="Market navigation"><a href="shop.html#catalog">Catalog</a><a class="cart-nav-button" id="listingCart" href="shop.html?cart=open#catalog"><i class="cart-bag-icon" aria-hidden="true"></i> My cart <span class="cart-count" data-cart-count>0</span></a><a href="order.html">Track an order</a></nav>
   </div></header>
   <main class="jz-wrap">
     <a href="shop.html#catalog">← Back to the catalog</a>
@@ -65,5 +66,6 @@
       </form>
     </section>
   </main>
+  <a class="market-floating-cart" id="listingFloatingCart" href="shop.html?cart=open#catalog" hidden><i class="cart-bag-icon" aria-hidden="true"></i> My cart <span class="cart-count" data-cart-count>0</span></a>
 </body>
 </html>

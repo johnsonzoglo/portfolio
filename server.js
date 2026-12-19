@@ -43,6 +43,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 const sessions = new Map();
 const loginAttempts = new Map();
 const checkoutAttempts = new Map();
+const learnerAttempts = new Map();
 const newsletterAttempts = new Map();
 let writeQueue = Promise.resolve();
 let academyRequestQueue = Promise.resolve();
@@ -54,6 +55,9 @@ fs.mkdirSync(PORTFOLIO_MEDIA, { recursive: true });
 fs.mkdirSync(ACADEMY_VIDEOS, { recursive: true });
 const business = require('./business')(ROOT);
 const academy = require('./academy-store')(path.join(DATA, 'academy.json'));
+const projectFor = require('./academy-project-data');
+const createLearnerStore = require('./academy-learner-store');
+const learners = createLearnerStore(path.join(DATA, 'academy-learners.json'));
 const verifyPassword=(password,stored)=>{try{const[salt,hash]=stored.split(':'),actual=crypto.scryptSync(password,salt,64),expected=Buffer.from(hash,'hex');return actual.length===expected.length&&crypto.timingSafeEqual(actual,expected)}catch{return false}};
 try {
   if (seedOwner(USERS_FILE, { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD })) {
@@ -288,20 +292,102 @@ async function writeUpload(req, destination, limit) {
   }
 }
 
-function academyCourseView(course, admin = false) {
+function academyCourseView(course, admin = false, accessible = false) {
   return {
-    ...course,
+    id: course.id, title: course.title, topic: course.topic, description: course.description,
+    published: course.published, access: course.access, price: course.price,
+    ...(!admin && { accessible }),
+    ...(!admin && accessible && { project: projectFor(course) }),
     lessons: course.lessons.map(({ accessHashes, video, content, ...lesson }) => {
-      const access = lesson.access === 'paid' ? 'paid' : 'free';
-      if (admin) return { ...lesson, access, video, content };
+      if (admin) return { id: lesson.id, title: lesson.title, duration: lesson.duration, video, content };
       return {
-        ...lesson,
-        access,
+        id: lesson.id, title: lesson.title, duration: lesson.duration,
+        access: course.access, price: course.price,
         hasVideo: Boolean(video),
-        ...(access === 'free' ? { content } : {})
+        ...(accessible ? { content } : {})
       };
     })
   };
+}
+
+async function academyLearnerDirectory() {
+  const [accounts, courses, payments] = await Promise.all([learners.listForAdmin(), academy.list(), workflows.paidCoursePayments()]);
+  const paidByLearner = new Map();
+  for (const payment of payments) {
+    if (!paidByLearner.has(payment.learnerId)) paidByLearner.set(payment.learnerId, new Map());
+    paidByLearner.get(payment.learnerId).set(payment.courseId, payment);
+  }
+  return accounts.map(({ id, name, email, createdAt, legacyCourses, learning }) => ({
+    id, name, email, createdAt,
+    courses: courses.map(course => {
+      const state = learning[course.id];
+      const payment = paidByLearner.get(id)?.get(course.id);
+      const legacy = legacyCourses.includes(course.id);
+      const completed = course.lessons.filter(lesson => state?.completed.includes(lesson.id)).length;
+      const started = completed > 0 || course.lessons.some(lesson => lesson.id === state?.lastLesson);
+      return {
+        id: course.id, title: course.title, access: course.access, published: course.published, price: course.price,
+        accessible: course.access === 'free' || Boolean(payment) || legacy,
+        paymentSource: payment?.source || (legacy ? 'legacy' : null),
+        started, completed, lessonCount: course.lessons.length
+      };
+    })
+  }));
+}
+
+const learnerCookieName = 'jz-academy-session';
+function learnerToken(req) {
+  return (req.headers.cookie || '').split(';').map(part => part.trim())
+    .find(part => part.startsWith(learnerCookieName + '='))?.slice(learnerCookieName.length + 1) || '';
+}
+function setLearnerCookie(req, res, token, age = createLearnerStore.sessionAge) {
+  const secure = process.env.NODE_ENV === 'production' || req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https';
+  res.appendHeader('Set-Cookie', `${learnerCookieName}=${token}; Path=/api/academy/; Max-Age=${age}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`);
+}
+
+function learnerMutationAllowed(req) {
+  if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') return false;
+  if (req.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])) return false;
+  if (!req.headers.origin) return true;
+  try {
+    return new URL(req.headers.origin).host === req.headers.host || new URL(req.headers.origin).origin === process.env.PUBLIC_BASE_URL?.replace(/\/$/, '');
+  } catch { return false; }
+}
+
+async function learnerAccountRoute(req, res, url) {
+  const token = learnerToken(req);
+  if (req.method === 'GET' && url.pathname === '/api/academy/account') {
+    return json(res, 200, createLearnerStore.profile(await learners.accountFor(token)));
+  }
+  if (req.method !== 'POST' || !learnerMutationAllowed(req)) return json(res, 403, { error: 'Open the Academy to use your account.' });
+  if (url.pathname === '/api/academy/logout') {
+    await learners.logout(token);
+    setLearnerCookie(req, res, '', 0);
+    return json(res, 200, { learner: null, learning: {} });
+  }
+  if (!allowAttempts(req, learnerAttempts)) return json(res, 429, { error: 'Too many attempts. Please try again in a minute.' });
+  let input;
+  try { input = await body(req, 10000); } catch (error) {
+    if (error.message !== 'Invalid JSON') throw error;
+    return json(res, 400, { error: 'Enter your account information.' });
+  }
+  const email = typeof input?.email === 'string' ? input.email.trim().toLowerCase() : '';
+  const password = typeof input?.password === 'string' ? input.password : '';
+  if (!validEmail(email) || password.length < 12 || password.length > 200) {
+    return json(res, 400, { error: 'Enter a valid email and a password of 12 to 200 characters.' });
+  }
+  let result;
+  if (url.pathname === '/api/academy/register') {
+    const name = typeof input.name === 'string' ? input.name.trim() : '';
+    if (!name || name.length > 100) return json(res, 400, { error: 'Enter your full name.' });
+    result = await learners.register({ name, email, password }, token);
+    if (result.duplicate) return json(res, 409, { error: 'An account already uses this email. Please sign in.' });
+  } else {
+    result = await learners.login(email, password, token);
+    if (!result) return json(res, 401, { error: 'Incorrect email or password.' });
+  }
+  setLearnerCookie(req, res, result.token);
+  return json(res, 200, createLearnerStore.profile(result.account));
 }
 
 async function readAcademyRequests() {
@@ -311,6 +397,68 @@ async function readAcademyRequests() {
     if (error.code === 'ENOENT') return [];
     throw error;
   }
+}
+
+async function academyCourseAction(req, res, course, action, learner, lesson = null) {
+  if (!learner) return json(res, 401, { error: 'Sign in to your Academy account to continue.' });
+  const accessible = await workflows.courseAccess(learner, course);
+  const accessResponse = (granted, extra = {}) => ({
+    granted, checkout: workflows.stripeEnabled, course: academyCourseView(course, false, granted),
+    ...(granted && lesson && { content: lesson.content }), ...extra
+  });
+  if (req.method === 'GET' && action === 'access') {
+    const pending = !accessible && (await readAcademyRequests()).some(item => item.scope === 'course' &&
+      item.courseId === course.id && item.learnerId === learner.id && item.status === 'pending');
+    return json(res, 200, accessResponse(accessible, { pending }));
+  }
+  if (!learnerMutationAllowed(req)) return json(res, 403, { error: 'Open the Academy to continue.' });
+  if (req.method === 'PUT' && action === 'progress') {
+    if (!accessible) return json(res, 403, { error: 'Unlock this course before saving progress.' });
+    const input = await body(req, 200000);
+    const progress = await learners.saveProgress(learner.id, course, input);
+    return json(res, 200, { progress });
+  }
+  if (req.method !== 'POST') return json(res, 404, { error: 'Academy route not found.' });
+  if (action === 'purchase-request') {
+    if (accessible) return json(res, 200, accessResponse(true, { accepted: true }));
+    const created = await changeAcademyRequests(requests => {
+      const existing = requests.find(item => item.scope === 'course' && item.learnerId === learner.id &&
+        item.courseId === course.id && item.status === 'pending');
+      if (existing) return { changed: false };
+      const record = {
+        id: crypto.randomUUID(), scope: 'course', learnerId: learner.id, courseId: course.id, courseTitle: course.title,
+        price: course.price, name: learner.name, email: learner.email, status: 'pending', createdAt: new Date().toISOString()
+      };
+      requests.unshift(record);
+      return { changed: true, value: record };
+    });
+    if (created) await workflows.alert('academy-' + created.id, 'New JZ Academy course purchase request', 'academy');
+    return json(res, 202, { accepted: true, pending: true });
+  }
+  if (action === 'checkout' || action === 'payment-return') {
+    if (accessible) return json(res, 200, accessResponse(true, { alreadyPaid: true }));
+    if (!workflows.stripeEnabled) return json(res, 503, { error: 'Card checkout is unavailable. You can request payment details.' });
+    if (!allowAttempts(req)) return json(res, 429, { error: 'Please wait a minute and try again.' });
+    try {
+      if (action === 'checkout') return json(res, 200, await workflows.startCourseCheckout(req, res, course, learner));
+      const granted = await workflows.returnFromCourseCheckout(req, res, course, learner);
+      return json(res, 200, accessResponse(granted));
+    } catch (error) {
+      console.error('Academy course payment error:', error.message);
+      return json(res, 502, { error: 'Could not complete the payment check. Please try again.' });
+    }
+  }
+  if (action === 'unlock') {
+    const input = await body(req, 10000);
+    const code = typeof input?.code === 'string' ? input.code.trim() : '';
+    if (!allowAttempts(req)) return json(res, 429, { error: 'Please wait a minute and try again.' });
+    if (accessible) return json(res, 200, accessResponse(true));
+    if (!await workflows.legacyCourseAccess(code, course, learner) || !await learners.redeem(learner.id, course.id, code)) {
+      return json(res, 403, { error: 'This access code is invalid or has already been redeemed.' });
+    }
+    return json(res, 200, accessResponse(true));
+  }
+  return json(res, 404, { error: 'Academy route not found.' });
 }
 
 function changeAcademyRequests(change) {
@@ -395,9 +543,20 @@ async function api(req,res,url) {
   if (req.method==='GET' && url.pathname==='/api/streams') {
     return json(res,200,readJson(STREAMS_FILE).filter(stream=>stream.published!==false).sort((a,b)=>(Number(b.featured)-Number(a.featured))||String(b.date).localeCompare(String(a.date))));
   }
+  if (['/api/academy/account', '/api/academy/register', '/api/academy/login', '/api/academy/logout'].includes(url.pathname)) {
+    return learnerAccountRoute(req, res, url);
+  }
   if (req.method === 'GET' && url.pathname === '/api/academy/courses') {
-    const courses = await academy.list();
-    return json(res, 200, courses.filter(course => course.published).map(course => academyCourseView(course)));
+    const learner = await learners.accountFor(learnerToken(req));
+    const courses = (await academy.list()).filter(course => course.published);
+    return json(res, 200, await Promise.all(courses.map(async course => academyCourseView(course, false, await workflows.courseAccess(learner, course)))));
+  }
+  const courseRoute = url.pathname.match(/^\/api\/academy\/courses\/([\w-]+)\/(purchase-request|checkout|payment-return|access|unlock|progress)$/);
+  if (courseRoute) {
+    const [, courseId, action] = courseRoute;
+    const course = (await academy.list()).find(item => item.id === courseId && item.published);
+    if (!course) return json(res, 404, { error: 'Course not found.' });
+    return academyCourseAction(req, res, course, action, await learners.accountFor(learnerToken(req)));
   }
   const lessonRoute = url.pathname.match(/^\/api\/academy\/courses\/([\w-]+)\/lessons\/([\w-]+)\/(purchase-request|checkout|payment-return|access|unlock|video)$/);
   if (lessonRoute) {
@@ -405,76 +564,15 @@ async function api(req,res,url) {
     const course = (await academy.list()).find(item => item.id === courseId && item.published);
     const lesson = course?.lessons.find(item => item.id === lessonId);
     if (!lesson) return json(res, 404, { error: 'Lesson not found.' });
-    if (action === 'purchase-request' && req.method === 'POST') {
-      if (lesson.access !== 'paid') return json(res, 400, { error: 'This lesson is free.' });
-      let input;
-      try {
-        input = await body(req, 10_000);
-      } catch (error) {
-        if (error.message !== 'Invalid JSON') throw error;
-        return json(res, 400, { error: 'Enter your name and email to request this lesson.' });
-      }
-      const name = typeof input?.name === 'string' ? input.name.trim() : '';
-      const email = typeof input?.email === 'string' ? input.email.trim().toLowerCase() : '';
-      if (!name || name.length > 100 || email.length > 254 || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(email)) {
-        return json(res, 400, { error: 'Enter your name and a valid email address.' });
-      }
-      const created = await changeAcademyRequests(requests => {
-        const existing = requests.find(item =>
-          item.courseId === courseId && item.lessonId === lessonId && item.email === email && item.status === 'pending'
-        );
-        if (existing) return { changed: false };
-        const record = {
-          id: crypto.randomUUID(), courseId, lessonId, courseTitle: course.title, lessonTitle: lesson.title,
-          price: lesson.price, name, email, status: 'pending', createdAt: new Date().toISOString()
-        };
-        requests.unshift(record);
-        return { changed: true, value: record };
-      });
-      if (created) await workflows.alert('academy-' + created.id, 'New JZ Academy purchase request', 'academy');
-      return json(res, 202, { accepted: true });
-    }
-    if (action === 'access' && req.method === 'GET' && lesson.access === 'paid') {
-      const granted = await workflows.lessonAccess(req, course, lesson);
-      return json(res, 200, { granted, checkout: workflows.stripeEnabled, ...(granted && { content: lesson.content }) });
-    }
-    if (action === 'checkout' && req.method === 'POST' && lesson.access === 'paid' && workflows.stripeEnabled) {
-      const { email } = await body(req, 2000) || {};
-      if (!validEmail(email)) return json(res, 400, { error: 'Enter a valid email address.' });
-      if (!allowAttempts(req)) return json(res, 429, { error: 'Please wait a minute and try again.' });
-      if (await workflows.lessonAccess(req, course, lesson)) return json(res, 200, { alreadyPaid: true });
-      try {
-        return json(res, 200, await workflows.startCheckout(req, res, course, lesson, email.trim().toLowerCase()));
-      } catch (error) {
-        console.error('Academy Checkout error:', error.message);
-        return json(res, 502, { error: 'Card checkout is temporarily unavailable. You can request payment details below.' });
-      }
-    }
-    if (action === 'payment-return' && req.method === 'POST' && lesson.access === 'paid' && workflows.stripeEnabled) {
-      if (!allowAttempts(req)) return json(res, 429, { error: 'Please wait a minute before checking payment again.' });
-      try {
-        const granted = await workflows.returnFromCheckout(req, res, course, lesson);
-        return json(res, 200, { granted, checkout: true, ...(granted && { content: lesson.content }) });
-      } catch (error) {
-        console.error('Academy payment confirmation error:', error.message);
-        return json(res, 502, { error: 'Could not check payment. Try again in a moment.' });
-      }
-    }
-    if (action === 'unlock' && req.method === 'POST' && lesson.access === 'paid') {
-      const input = await body(req, 10000);
-      const code = typeof input?.code === 'string' ? input.code.trim() : '';
-      if (!await workflows.hasAccess(code, course, lesson)) return json(res, 403, { error: 'That access code is invalid.' });
-      workflows.rememberLesson(req, res, course, lesson, code);
-      return json(res, 200, { granted: true, content: lesson.content });
-    }
+    const learner = await learners.accountFor(learnerToken(req));
+    if (!learner) return json(res, 401, { error: 'Sign in to your Academy account to access lessons.' });
     if (action === 'video' && ['GET', 'HEAD'].includes(req.method)) {
-      if (lesson.access === 'paid' && !await workflows.lessonAccess(req, course, lesson)) {
-        return json(res, 403, { error: 'This video requires paid lesson access.' });
-      }
+      if (!await workflows.courseAccess(learner, course)) return json(res, 403, { error: 'This video requires course access.' });
       const file = academyVideoPath(lesson.video);
       if (!file || !fs.existsSync(file)) return json(res, 404, { error: 'No video is available for this lesson.' });
       return serveFile(req, res, file, 'private, no-store');
     }
+    return academyCourseAction(req, res, course, action, learner, lesson);
   }
   if (req.method === 'GET' && url.pathname === '/api/portfolio/media') return json(res, 200, listPortfolioMedia());
   if (req.method === 'POST' && url.pathname === '/api/orders/track') {
@@ -589,6 +687,7 @@ async function api(req,res,url) {
   }
   if (url.pathname.startsWith('/api/admin/academy/')) {
     if (!['owner', 'manager'].includes(session.user.role)) return json(res, 403, { error: 'Academy editing requires owner or manager access.' });
+    if (req.method === 'GET' && url.pathname === '/api/admin/academy/learners') return json(res, 200, await academyLearnerDirectory());
     if (req.method === 'GET' && url.pathname === '/api/admin/academy/purchase-requests') {
       const requests = [...await readAcademyRequests(), ...await workflows.paidCheckouts()];
       return json(res, 200, requests.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
@@ -598,8 +697,8 @@ async function api(req,res,url) {
       const request = (await readAcademyRequests()).find(item => item.id === manualPayment);
       if (!request) return json(res, 404, { error: 'Purchase request not found.' });
       const course = (await academy.list()).find(item => item.id === request.courseId);
-      if (!course?.published || !course.lessons.some(lesson => lesson.id === request.lessonId && lesson.access === 'paid')) {
-        return json(res, 409, { error: 'Publish the paid lesson before confirming payment.' });
+      if (!course?.published || course.access !== 'paid' || (request.scope !== 'course' && !course.lessons.some(lesson => lesson.id === request.lessonId))) {
+        return json(res, 409, { error: 'Publish the paid course before confirming payment.' });
       }
       const confirmation = await workflows.confirmManual(request);
       await changeAcademyRequests(requests => {
@@ -802,7 +901,7 @@ function isPublicFile(file) {
   const relative = path.relative(ROOT, file).split(path.sep).join('/').toLowerCase();
   if (/^assets\/(?:[\w.-]+\/)*[\w.-]+\.(?:png|jpe?g|svg|webp|mp4|webm|ogg|ogv|mov|ico)$/.test(relative)) return true;
   return /^[\w-]+\.(?:html|css|js|ico)$/.test(relative)
-    && !['server.js', 'business.js', 'owner-account.js', 'academy-store.js', 'support-store.js', 'customer-workflows.js', 'newsletter-store.js', 'product.html'].includes(relative);
+    && !['server.js', 'business.js', 'owner-account.js', 'academy-store.js', 'academy-learner-store.js', 'academy-project-data.js', 'support-store.js', 'customer-workflows.js', 'newsletter-store.js', 'product.html'].includes(relative);
 }
 
 function serveStatic(req,res,url){res.setHeader('X-Content-Type-Options','nosniff');let relative=decodeURIComponent(url.pathname);const adminSection=ADMIN_SECTION_REDIRECTS.get(relative);if(adminSection){res.writeHead(302,{Location:'/admin.html#'+adminSection,'Cache-Control':'no-store'});return res.end();}if(relative==='/')relative='/index.html';const file=path.resolve(ROOT,`.${relative}`);if(!isPublicFile(file)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404,{'Content-Type':'text/plain'});return res.end('404 - File not found');}return serveFile(req,res,file);}

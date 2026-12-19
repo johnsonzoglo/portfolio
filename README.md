@@ -55,7 +55,7 @@ Set these variables in the Dokploy service environment. The site can still take 
 | `STRIPE_SECRET_KEY` | Stripe API key for the selected test or live mode |
 | `STRIPE_WEBHOOK_SECRET` | Signing secret for the endpoint below in the same mode |
 
-Configure Stripe to send `checkout.session.completed` and `checkout.session.async_payment_succeeded` to `https://your-domain/api/academy/stripe-webhook`. Verify a Stripe test purchase and email delivery in staging before setting live keys. The Academy enables card checkout when the Stripe and email settings are present. Online card checkout applies to Academy lessons. Market orders use the payment method selected at checkout.
+Configure Stripe to send `checkout.session.completed` and `checkout.session.async_payment_succeeded` to `https://your-domain/api/academy/stripe-webhook`. Verify a Stripe test purchase and email delivery in staging before setting live keys. The Academy enables card checkout when the Stripe and email settings are present. Online card checkout unlocks an Academy course on the buyer's learner account. Market orders use the payment method selected at checkout.
 
 Preserve the existing `/app/data` volume in deployments and filesystem backups. It holds purchases, support conversations, announcements, the mail queue, and the signing key used by private order and lesson links.
 
@@ -73,11 +73,11 @@ The checkout confirmation includes a private tracking link. When email is config
 
 ## JZ Academy
 
-The Academy runs on the same site as the portfolio and Market. Start a course from `/learn.html`. The three starter courses include free and paid video lessons. Lesson progress and notes are saved in the browser.
+The Academy runs on the same site as the portfolio and Market. Browse courses at `/learn.html`, then create a learner account or sign in to start learning. Free courses are accessible to signed-in learners. Paid courses require one payment to unlock every lesson and the course project. Progress and notes are saved to the learner's account.
 
-Owners and managers can upload MP4 or WebM lesson videos up to 100 MB from **Academy courses**, set each lesson to free or paid, and publish the course. Paid prices are in USD. Learners can pay using Stripe Checkout when available, or request payment details. For manual payments, open **Academy courses → Lesson purchase requests** and select **Confirm payment** after receiving payment. A private lesson link is available to copy and is also queued for email if configured. Learners can reopen the link on another device, and returning browsers keep lesson access after reopening. Existing lesson codes also continue to work.
+Owners and managers manage the Academy from the **Academy → Courses** tab, upload MP4 or WebM lesson videos up to 100 MB, set each course to free or paid, enter its full-course price in USD, and publish the course. The **Learners** tab shows registered accounts, their course access, and lesson completion. Learners can pay by card when Stripe is configured, or request payment details. For manual payments, open **Academy → Payments** and select **Confirm payment** after receiving payment. This unlocks the course on the requesting learner's account, and an access confirmation email is queued if configured. Existing private lesson access links and codes can be redeemed by a signed-in learner to unlock their original course.
 
-The data volume preserves course edits, access codes, and uploaded lesson videos. Starter videos are bundled with the app.
+The data volume preserves learner accounts, course purchases, learning progress, course edits, access codes, and uploaded lesson videos. Starter videos are bundled with the app.
 
 ## Portfolio previews
 
