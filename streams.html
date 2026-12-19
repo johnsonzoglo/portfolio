@@ -4,22 +4,26 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="Watch and manage stream replays from Johnson Zoglo." />
-  <meta name="theme-color" content="#f7f6f2" />
+  <meta name="theme-color" content="#e0f2fe">
   <title>Stream Vault — Johnson Zoglo</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Mono:wght@300;400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="sky-blue.css">
+  <link rel="icon" type="image/png" href="assets/jz-logo.png">
   <link rel="stylesheet" href="styles.css" /><link rel="stylesheet" href="social-icons.css" />
   <link rel="stylesheet" href="streams.css" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1841852553167828" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="interface.css">
   <link rel="stylesheet" href="support.css">
   <script type="module" src="support-widget.js"></script>
+  <link rel="stylesheet" href="page-transition.css">
 </head>
 <body class="public-page streams-page" id="top">
+  <script src="page-transition.js"></script>
   <div class="grain" aria-hidden="true"></div>
   <header class="site-header streams-header">
-    <a class="brand" href="index.html"><span>JZ</span><i>STREAM VAULT</i></a>
+    <a class="brand" href="index.html"><img class="site-logo" src="assets/jz-logo.png" alt="JZ" width="42" height="42"><i>STREAM VAULT</i></a>
     <nav class="nav" aria-label="Main navigation"><a href="index.html">Portfolio</a><a href="learn.html">Academy</a><a href="shop.html">Market</a><a href="streams.html" aria-current="page">Streams</a></nav>
     <a class="upload-trigger" href="#replays">Browse replays</a>
   </header>
@@ -38,9 +42,14 @@
         <p class="overline">Johnson Zoglo / Gaming</p>
         <h1>Stream <span>Vault.</span></h1>
         <p>Missed it live? Catch the gameplay, reactions and best moments right here.</p>
-        <div><a class="btn btn-bright" href="#replays">Watch replays ↓</a></div>
+        <div><a class="btn btn-bright" href="#replays">Watch replays ↓</a><a class="text-link" href="updates.html?topic=streams">Get Stream updates</a></div>
       </div>
       <div class="stream-screen" aria-hidden="true"><div class="screen-play">▶</div><div class="screen-chat"><i></i><i></i><i></i><i></i></div></div>
+    </section>
+
+    <section id="highlights" class="replay-library shell" aria-labelledby="highlights-title" hidden>
+      <div class="library-head"><div><h2 id="highlights-title">Stream highlights</h2></div></div>
+      <div class="replay-grid" id="highlightGrid"></div>
     </section>
 
     <section id="replays" class="replay-library shell">

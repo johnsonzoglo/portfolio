@@ -1,0 +1,77 @@
+.page-transition {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at center, var(--sky-surface) 0%, var(--sky-soft) 100%);
+  color: var(--sky-ink);
+  font-family: Manrope, system-ui, sans-serif;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease, visibility 0s linear 220ms;
+}
+
+.page-transition.is-loading {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transition: none;
+}
+
+.page-transition-content {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+}
+
+.page-transition-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+}
+
+.page-transition-mark::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: 2px solid var(--sky-tint);
+  border-top-color: var(--sky-action);
+  border-right-color: var(--sky-highlight);
+  border-radius: 50%;
+}
+
+.page-transition.is-loading .page-transition-mark::before {
+  animation: page-transition-spin 800ms linear infinite;
+}
+
+.page-transition-logo {
+  display: block;
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+}
+
+.page-transition-label {
+  color: var(--sky-muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .03em;
+}
+
+@keyframes page-transition-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-transition { transition: none; }
+  .page-transition.is-loading .page-transition-mark::before { animation: none; }
+}
+
+@media print {
+  .page-transition { display: none; }
+}

@@ -3,11 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#111b2d">
+  <meta name="theme-color" content="#e0f2fe">
   <title>JZ Admin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="sky-blue.css">
+  <link rel="icon" type="image/png" href="assets/jz-logo.png">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="admin.css">
   <link rel="stylesheet" href="operations.css">
@@ -16,11 +18,13 @@
   <link rel="stylesheet" href="portfolio-admin.css">
   <link rel="stylesheet" href="admin-workspace.css">
   <link rel="stylesheet" href="support.css">
+  <link rel="stylesheet" href="page-transition.css">
 </head>
 <body class="admin-page">
+  <script src="page-transition.js"></script>
   <section class="admin-login" id="loginView">
     <div class="login-intro">
-      <div class="login-brand" aria-label="JZ Workspace"><span>JZ</span><strong>JZ Workspace</strong></div>
+      <div class="login-brand" aria-label="JZ Workspace"><img class="site-logo" src="assets/jz-logo.png" alt="" width="37" height="37"><strong>JZ Workspace</strong></div>
       <div class="login-intro-content">
         <h2>Website administration</h2>
         <ul>
@@ -47,7 +51,7 @@
   <div class="admin-shell" id="dashboard">
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-heading">
-        <a class="sidebar-brand" href="#overview"><span>JZ</span><strong>JZ Workspace</strong></a>
+        <a class="sidebar-brand" href="#overview"><img class="site-logo" src="assets/jz-logo.png" alt="" width="37" height="37"><strong>JZ Workspace</strong></a>
         <button class="icon-button sidebar-close" id="closeMobileMenu" type="button" aria-label="Close navigation">×</button>
       </div>
       <nav class="sidebar-nav" aria-label="Admin navigation">
@@ -67,8 +71,9 @@
         </section>
         <section class="admin-nav-group" aria-labelledby="support-nav">
           <h2 id="support-nav">Support</h2>
-          <a class="nav-item" href="#support" data-view="support"><i data-lucide="messages-square" aria-hidden="true"></i><span>Customer chat</span><b id="unansweredChats" hidden></b></a>
+          <a class="nav-item" href="#support" data-view="support"><i data-lucide="messages-square" aria-hidden="true"></i><span>Customer inbox</span><b id="unansweredChats" hidden></b></a>
           <a class="nav-item" href="#updates" data-view="updates"><i data-lucide="megaphone" aria-hidden="true"></i><span>Site updates</span></a>
+          <a class="nav-item" href="#newsletter" data-view="newsletter" hidden><i data-lucide="mail" aria-hidden="true"></i><span>Email subscribers</span></a>
         </section>
         <section class="admin-nav-group" aria-labelledby="settings-nav">
           <h2 id="settings-nav">Access</h2>
@@ -278,7 +283,7 @@
           <section id="customers" class="ops-panel"><h2>Customers</h2><div id="customerList" class="data-list"></div></section>
           <section id="payments" class="ops-panel"><h2>Payments & invoices</h2><div id="paymentList" class="data-list"></div></section>
           <section id="discounts" class="ops-panel"><h2>Discount codes</h2><form id="discountForm" class="inline-form"><input name="code" placeholder="CODE" required><select name="type"><option value="percent">Percentage</option><option value="fixed">Fixed amount</option></select><input name="value" type="number" min="0" placeholder="Value" required><input name="expiresAt" type="date"><button>Add discount</button></form><div id="discountList" class="data-list"></div></section>
-          <section id="settings" class="ops-panel"><h2>Store settings</h2><form id="settingsForm"><div class="settings-grid"><label>Currency<input name="currency" maxlength="3"></label><label>Low-stock threshold<input name="lowStockThreshold" type="number" min="0"></label><label>Tax rate (%)<input name="taxRate" type="number" min="0" step="0.01"></label><label>Contact email<input name="contactEmail" type="email"></label><label>Contact phone<input name="contactPhone"></label></div><label>Bank-transfer instructions<textarea name="bankInstructions" rows="3"></textarea></label><label>Delivery zones <small>One per line: id | name | fee</small><textarea name="deliveryZones" rows="6"></textarea></label><p id="settingsMessage"></p><button class="primary">Save settings</button></form></section>
+          <section id="settings" class="ops-panel"><h2>Store settings</h2><form id="settingsForm"><div class="settings-grid"><label>Currency<input name="currency" maxlength="3"></label><label>Low-stock threshold<input name="lowStockThreshold" type="number" min="0"></label><label>Tax rate (%)<input name="taxRate" type="number" min="0" step="0.01"></label><label>Contact email<input name="contactEmail" type="email"></label><label>Contact phone<input name="contactPhone"></label></div><label>Bank-transfer instructions<textarea name="bankInstructions" rows="3"></textarea></label><label>Delivery zones <small>One per line: id | name | fee</small><textarea name="deliveryZones" rows="6"></textarea></label><fieldset><legend>Work with me starting prices (USD)</legend><div class="settings-grid"><label>Website launch<input name="serviceWeb" type="number" min="1" step="0.01"></label><label>Portrait session<input name="servicePhoto" type="number" min="1" step="0.01"></label><label>Content production<input name="serviceContent" type="number" min="1" step="0.01"></label></div></fieldset><p id="settingsMessage"></p><button class="primary">Save settings</button></form></section>
           <section id="audit" class="ops-panel"><h2>Activity history</h2><div id="auditList" class="data-list"></div></section>
           <section id="backup" class="ops-panel"><h2>Backup & recovery</h2><p>Download a complete copy of products, orders, settings, discounts, and activity.</p><button class="primary" id="downloadBackup">Download backup</button><label class="restore">Restore from backup<input id="restoreFile" type="file" accept="application/json"></label><p id="backupMessage"></p></section>
         </div>
@@ -299,7 +304,7 @@
             <p class="support-empty" data-inbox-empty>Select a conversation to read and reply.</p>
             <div data-thread hidden>
               <header class="section-heading support-thread-header">
-                <div><h2 data-customer></h2><p data-customer-email></p></div>
+                <div><h2 data-customer></h2><p><a data-customer-email></a></p></div>
                 <button class="secondary-button" type="button" data-close-thread></button>
               </header>
               <div class="support-transcript" role="log" aria-label="Conversation messages" tabindex="0"></div>
@@ -331,6 +336,15 @@
             </form>
           </section>
         </div>
+      </template>
+
+      <section class="app-view admin-tool-view" id="newsletterView" aria-labelledby="viewTitle"></section>
+      <template id="newsletterTemplate">
+        <section class="workspace-section">
+          <header class="section-heading"><div><h2>Subscribers</h2><p data-newsletter-status role="status"></p></div><button class="secondary-button" data-newsletter-refresh type="button">Refresh</button></header>
+          <div class="support-queue-controls"><label>Interest<select data-newsletter-filter><option value="">All interests</option><option value="market">Market</option><option value="academy">Academy</option><option value="streams">Streams</option></select></label></div>
+          <ul class="newsletter-list" data-newsletter-list></ul>
+        </section>
       </template>
 
       <section class="app-view admin-tool-view" id="teamView" aria-labelledby="viewTitle"></section>
@@ -369,6 +383,16 @@
         <label class="wide">Description<textarea id="productDescription" rows="4" maxlength="500"></textarea></label>
       </div>
       <label class="upload-field"><input id="productPhoto" type="file" accept="image/png,image/jpeg,image/webp"><i data-lucide="image-plus"></i><span id="photoName">Choose product image</span><small>PNG, JPEG or WebP, up to 5MB</small></label>
+      <details>
+        <summary>Listing photos and vehicle details</summary>
+        <div class="form-grid">
+          <label class="wide">Gallery image links, one per line<textarea id="productImages" rows="3" maxlength="4200"></textarea></label>
+          <label class="wide">Upload more photos<input id="productGalleryFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
+          <label>Model year<input id="productYear" type="number" min="1886" max="2100" step="1"></label>
+          <label>Mileage<input id="productMileage" maxlength="45" placeholder="e.g. 65,000 km"></label>
+          <label class="wide">Viewing location<input id="productLocation" maxlength="100"></label>
+        </div>
+      </details>
       <input type="hidden" id="productImage">
       <label class="visibility-control"><span><strong>Visible in market</strong><small>Customers can see and order this product</small></span><input id="productActive" type="checkbox" checked></label>
       <p class="form-message" id="editorMessage" role="alert"></p>
@@ -389,6 +413,14 @@
       <label class="upload-field" id="streamUploadField"><input id="streamFile" type="file" accept="video/mp4,video/webm,video/ogg,video/quicktime,.mov"><i data-lucide="file-video"></i><span id="streamFileName">Choose replay video</span><small>MP4, WebM, OGG or MOV, up to 500MB</small></label>
       <label class="visibility-control"><span><strong>Published</strong><small>Show this replay in the public Stream Vault</small></span><input id="streamPublished" type="checkbox" checked></label>
       <label class="visibility-control"><span><strong>Featured stream</strong><small>Move this replay to the front of the vault</small></span><input id="streamFeatured" type="checkbox"></label>
+      <details id="streamHighlightFields">
+        <summary>Stream highlight</summary>
+        <div class="form-grid">
+          <label class="wide">Clip title<input id="streamHighlightTitle" maxlength="100"></label>
+          <label>Start in seconds<input id="streamHighlightStart" type="number" min="0" step="1"></label>
+          <label>End in seconds<input id="streamHighlightEnd" type="number" min="1" step="1"></label>
+        </div>
+      </details>
       <div class="upload-meter" id="streamUploadMeter" hidden><i></i><span>Uploading video...</span></div>
       <p class="form-message" id="streamEditorMessage" role="alert"></p>
       <footer class="drawer-actions"><button class="secondary-button" type="button" id="streamEditorCancel">Cancel</button><button class="primary-button" type="submit"><i data-lucide="save"></i><span id="streamSaveLabel">Upload stream</span></button></footer>

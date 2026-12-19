@@ -1,0 +1,29 @@
+:root {
+  color-scheme: light;
+  accent-color: var(--sky-action);
+  --sky-canvas: #eff9ff;
+  --sky-surface: #f8fcff;
+  --sky-soft: #e0f2fe;
+  --sky-tint: #bae6fd;
+  --sky-accent: #7dd3fc;
+  --sky-highlight: #38bdf8;
+  --sky-action: #0369a1;
+  --sky-action-hover: #075985;
+  --sky-ink: #102e41;
+  --sky-muted: #436174;
+  --sky-border: #c8e1ef;
+  --sky-control-border: #9ac6dc;
+  --sky-navy: #0a304c;
+  --sky-deep: #082337;
+  --sky-on-dark: #dff4ff;
+  --sky-focus: #0a7cb5;
+  --sky-shadow: #0a304c1a;
+}
+
+::selection { background: var(--sky-tint); color: var(--sky-ink); }
+
+.site-logo {
+  display: block;
+  flex: none;
+  object-fit: contain;
+}

@@ -3,21 +3,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f6f2">
+  <meta name="theme-color" content="#e0f2fe">
   <meta name="description" content="Practical starter lessons for creators, photographers, and web builders from JZ Academy.">
   <title>JZ Academy — Learn with Johnson</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="sky-blue.css">
+  <link rel="icon" type="image/png" href="assets/jz-logo.png">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="interface.css">
   <link rel="stylesheet" href="academy.css">
   <link rel="stylesheet" href="support.css">
   <script type="module" src="support-widget.js"></script>
+  <link rel="stylesheet" href="page-transition.css">
 </head>
 <body class="public-page academy-page" id="top">
+  <script src="page-transition.js"></script>
   <header class="site-header">
-    <a class="brand" href="index.html"><span>JZ</span><i>ACADEMY</i></a>
+    <a class="brand" href="index.html"><img class="site-logo" src="assets/jz-logo.png" alt="JZ" width="42" height="42"><i>ACADEMY</i></a>
     <nav class="nav" aria-label="Main navigation">
       <a href="index.html">Portfolio</a><a href="learn.html" aria-current="page">Academy</a><a href="shop.html">Market</a><a href="streams.html">Streams</a>
     </nav>
@@ -65,7 +69,7 @@
           <label>Course progress <progress id="courseProgress" value="0" max="1"></progress><span id="courseProgressText"></span></label>
         </div>
         <div class="academy-learning-layout">
-          <nav class="academy-curriculum" aria-label="Course lessons"><ol id="courseLessons"></ol></nav>
+          <nav class="academy-curriculum" aria-label="Course lessons"><ol id="courseLessons"></ol><a class="academy-control academy-project-link" id="academyProjectLink">Course project</a></nav>
           <article class="academy-lesson-panel">
             <p class="overline" id="lessonPosition"></p>
             <h3 id="currentLesson" tabindex="-1"></h3>
@@ -101,6 +105,14 @@
               <textarea id="lessonNotes" rows="4" placeholder="Record what you tried or what you want to revisit."></textarea>
               <small>Notes and progress are saved in this browser.</small>
             </label>
+            <section class="academy-project" id="academyProject" aria-labelledby="academyProjectTitle" hidden>
+              <p class="overline">Course project</p>
+              <h4 id="academyProjectTitle" tabindex="-1"></h4>
+              <p data-project-brief></p>
+              <ul data-project-checklist></ul>
+              <p data-project-progress role="status"></p>
+              <a class="academy-control" data-project-download>Download starter file</a>
+            </section>
           </article>
         </div>
       </section>
@@ -126,10 +138,10 @@
 
   <footer class="shell academy-footer">
     <p>© <span id="year">2026</span> Johnson Zoglo</p>
-    <div><a href="index.html">Portfolio ↗</a><a href="shop.html">JZ Market ↗</a></div>
+    <div><a href="index.html">Portfolio ↗</a><a href="shop.html">JZ Market ↗</a><a href="updates.html?topic=academy">Get Academy updates</a></div>
     <a href="#top">Back to top ↑</a>
   </footer>
   <script src="script.js"></script>
-  <script src="academy.js"></script>
+  <script type="module" src="academy.js"></script>
 </body>
 </html>

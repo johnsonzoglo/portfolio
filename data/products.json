@@ -1,1 +1,156 @@
-[]
+[
+  {
+    "id": "demo-sage-android-phone",
+    "name": "Sage Android Phone",
+    "category": "phones",
+    "price": 329,
+    "stock": 8,
+    "condition": "new",
+    "description": "Unlocked 128 GB Android phone with a 6.4-inch OLED display, USB-C charging, and a triple rear camera.",
+    "image": "assets/market-demo/sage-android-phone.jpg",
+    "art": "",
+    "active": true
+  },
+  {
+    "id": "demo-travel-ultrabook",
+    "name": "Travel Ultrabook 14",
+    "category": "laptops",
+    "price": 479,
+    "stock": 4,
+    "condition": "refurbished",
+    "description": "Lightweight 14-inch laptop with 16 GB of memory, a 512 GB SSD, and a USB-C charger. A compact option for work or school.",
+    "image": "assets/market-demo/travel-ultrabook.jpg",
+    "art": "",
+    "active": true
+  },
+  {
+    "id": "demo-apex-circuit",
+    "name": "Apex Circuit",
+    "category": "games",
+    "price": 35,
+    "stock": 9,
+    "condition": "new",
+    "description": "Boxed arcade racing game featuring time trials, desert tracks, and split-screen races.",
+    "image": "assets/market-demo/apex-circuit.jpg",
+    "art": "",
+    "active": true
+  },
+  {
+    "id": "demo-city-hatchback",
+    "name": "City Hatchback",
+    "category": "cars",
+    "price": 6900,
+    "stock": 1,
+    "condition": "used",
+    "description": "Slate-blue five-door hatchback with automatic transmission, air conditioning, and fold-flat rear seats. Send an inquiry to arrange a viewing.",
+    "image": "assets/market-demo/city-hatchback.jpg",
+    "vehicle": {
+      "year": "2017",
+      "mileage": "68,000 km",
+      "location": "Accra, Ghana (demo)"
+    },
+    "art": "",
+    "active": true
+  },
+  {
+    "id": "demo-wireless-headphones",
+    "name": "Wireless Over-Ear Headphones",
+    "category": "gadgets",
+    "price": 89,
+    "stock": 12,
+    "condition": "new",
+    "description": "Bluetooth headphones with active noise cancellation, cushioned ear cups, and USB-C charging.",
+    "image": "assets/market-demo/wireless-headphones.jpg",
+    "art": "",
+    "active": true
+  },
+  {
+    "id": "demo-canvas-daypack",
+    "name": "Canvas Daypack",
+    "category": "other",
+    "price": 39,
+    "stock": 11,
+    "condition": "new",
+    "description": "Olive 18-liter canvas backpack with a zip front pocket, padded straps, and a sleeve for a 13-inch laptop.",
+    "image": "assets/market-demo/canvas-daypack.jpg",
+    "art": "",
+    "active": true
+  },
+  {
+    "id": "demo-compact-smartphone",
+    "name": "Compact Smartphone",
+    "category": "phones",
+    "price": 189,
+    "stock": 3,
+    "condition": "refurbished",
+    "description": "Unlocked charcoal smartphone with 128 GB of storage and a compact 5.9-inch display. Includes a USB-C charging cable.",
+    "image": "assets/market-demo/compact-smartphone.jpg",
+    "art": "",
+    "active": true
+  },
+  {
+    "id": "demo-studio-laptop",
+    "name": "Studio Laptop 16",
+    "category": "laptops",
+    "price": 849,
+    "stock": 2,
+    "condition": "used",
+    "description": "Graphite 16-inch laptop with 32 GB of memory and a 1 TB SSD. Includes a power adapter and is suited to photo and video work.",
+    "image": "assets/market-demo/studio-laptop.jpg",
+    "art": "",
+    "active": true
+  },
+  {
+    "id": "demo-wildlands-quest",
+    "name": "Wildlands Quest",
+    "category": "games",
+    "price": 29,
+    "stock": 0,
+    "condition": "used",
+    "description": "Boxed adventure game about exploring a forest valley, solving environmental puzzles, and following trails to hidden ruins.",
+    "image": "assets/market-demo/wildlands-quest.jpg",
+    "art": "",
+    "active": true
+  },
+  {
+    "id": "demo-touring-crossover",
+    "name": "Touring Crossover",
+    "category": "cars",
+    "price": 12400,
+    "stock": 1,
+    "condition": "used",
+    "description": "Pearl-white compact crossover with automatic transmission, a reversing camera, and seating for five. Send an inquiry for viewing availability.",
+    "image": "assets/market-demo/touring-crossover.jpg",
+    "vehicle": {
+      "year": "2021",
+      "mileage": "39,500 km",
+      "location": "Accra, Ghana (demo)"
+    },
+    "art": "",
+    "active": true
+  },
+  {
+    "id": "demo-desktop-microphone",
+    "name": "USB Desktop Microphone",
+    "category": "gadgets",
+    "price": 59,
+    "stock": 6,
+    "condition": "new",
+    "description": "Plug-and-play USB microphone with a desk stand and onboard gain control for voice calls, streaming, and recording.",
+    "image": "assets/market-demo/desktop-microphone.jpg",
+    "art": "",
+    "active": true
+  },
+  {
+    "id": "demo-creator-light-kit",
+    "name": "Creator LED Light Kit",
+    "category": "other",
+    "price": 45,
+    "stock": 7,
+    "condition": "new",
+    "description": "Adjustable LED panel with a tabletop tripod and zippered travel case for desk videos and product photography.",
+    "image": "assets/market-demo/creator-light-kit.jpg",
+    "art": "",
+    "active": true
+  }
+]

@@ -3,20 +3,24 @@
 <head>
   <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="JZ Market — shop games, phones, laptops, cars and useful gadgets." />
-  <meta name="theme-color" content="#eeedf8" /><title>JZ Market — Tech, Games, Cars & More</title>
+  <meta name="theme-color" content="#e0f2fe"><title>JZ Market — Tech, Games, Cars & More</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Mono:wght@300;400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="sky-blue.css">
+  <link rel="icon" type="image/png" href="assets/jz-logo.png">
   <link rel="stylesheet" href="styles.css" /><link rel="stylesheet" href="shop.css" /><link rel="stylesheet" href="market.css" /><link rel="stylesheet" href="commerce.css" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1841852553167828" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="interface.css">
   <link rel="stylesheet" href="market-experience.css">
   <link rel="stylesheet" href="support.css">
   <script type="module" src="support-widget.js"></script>
+  <link rel="stylesheet" href="page-transition.css">
 </head>
 <body class="public-page shop-page" id="top">
+  <script src="page-transition.js"></script>
   <div class="grain" aria-hidden="true"></div>
   <header class="site-header shop-header">
-    <a class="brand" href="index.html"><span>JZ</span><i>MARKET</i></a>
+    <a class="brand" href="index.html"><img class="site-logo" src="assets/jz-logo.png" alt="JZ" width="42" height="42"><i>MARKET</i></a>
     <nav class="nav" aria-label="Main navigation"><a href="index.html">Portfolio</a><a href="learn.html">Academy</a><a href="shop.html" aria-current="page">Market</a><a href="streams.html">Streams</a></nav>
     <button class="cart-trigger" id="cartTrigger" type="button" aria-controls="cartDrawer" aria-expanded="false">My cart <span id="cartCount">0</span></button>
   </header>
@@ -33,6 +37,7 @@
             <span>JZ Academy</span><b aria-hidden="true">↗</b>
           </a>
           <a href="order.html" class="btn">Track an order</a>
+          <a href="updates.html?topic=market" class="text-link">Get Market updates</a>
         </div>
       </div>
       <figure class="market-hero-art">
@@ -86,6 +91,7 @@
         <div class="market-card-actions">
           <button class="add-cart" type="button" data-product-add></button>
           <button class="market-card-details" type="button" data-product-cart hidden>View cart</button>
+          <a class="market-card-details" data-product-link>Open listing</a>
         </div>
         <p class="market-product-status" role="status"></p>
       </div>
@@ -100,6 +106,6 @@
     <div class="cart-footer" id="cartFooter" hidden><div><span>Estimated total</span><strong id="cartTotal">$0</strong></div><a id="checkoutLink" href="checkout.html">Review order →</a><small>Johnson confirms your order before payment.</small></div>
   </aside>
   <div class="cart-overlay" id="cartOverlay" aria-hidden="true"></div>
-  <script src="script.js"></script><script src="shop.js"></script>
+  <script src="script.js"></script><script type="module" src="shop.js"></script>
 </body>
 </html>

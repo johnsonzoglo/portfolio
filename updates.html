@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Choose which JZ Market, Academy, and Stream Vault updates you want by email.">
+  <meta name="theme-color" content="#e0f2fe">
+  <title>Email updates | Johnson Zoglo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="sky-blue.css">
+  <link rel="icon" type="image/png" href="assets/jz-logo.png">
+  <link rel="stylesheet" href="growth.css">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="updates.css">
+  <script type="module" src="updates.js"></script>
+  <link rel="stylesheet" href="page-transition.css">
+</head>
+<body class="jz-page studio-page updates-page">
+  <script src="page-transition.js"></script>
+  <header class="studio-header">
+    <div class="studio-shell studio-header-inner">
+      <a class="studio-brand" href="index.html" aria-label="JZ Studio home"><img class="site-logo" src="assets/jz-logo.png" alt="" width="36" height="36"> Studio</a>
+      <nav class="studio-nav" aria-label="Main navigation">
+        <a href="shop.html">Market</a><a href="learn.html">Academy</a><a href="streams.html">Streams</a>
+      </nav>
+    </div>
+  </header>
+  <main class="studio-shell">
+    <div class="updates-layout">
+      <section class="updates-intro" aria-labelledby="updates-title">
+        <div class="updates-intro-copy">
+          <h1 id="updates-title">Email <em>updates</em></h1>
+          <p>New Market finds, Academy lessons, and Stream Vault highlights from JZ Studio.</p>
+        </div>
+        <img src="assets/jz-email-updates.jpg" alt="" width="1050" height="700" fetchpriority="high">
+      </section>
+      <section class="updates-card" aria-labelledby="updates-form-title">
+        <header>
+          <h2 id="updates-form-title">Choose your updates</h2>
+          <p id="updates-form-description">Pick the topics you’d like in your inbox.</p>
+        </header>
+      <form class="jz-form" id="updates-form" method="post">
+        <fieldset class="updates-fields" id="updates-fields">
+          <label id="updates-address">Email address<input type="email" name="email" autocomplete="email" placeholder="you@example.com" required maxlength="254"></label>
+          <fieldset class="updates-topics">
+            <legend>Topics</legend>
+            <label>
+              <span class="updates-icon updates-icon-market" aria-hidden="true"><span></span></span>
+              <span class="updates-topic-copy"><strong>Market</strong><small>New products and gear</small></span>
+              <input type="checkbox" name="topic" value="market">
+            </label>
+            <label>
+              <span class="updates-icon updates-icon-academy" aria-hidden="true"><span></span></span>
+              <span class="updates-topic-copy"><strong>Academy</strong><small>New lessons and courses</small></span>
+              <input type="checkbox" name="topic" value="academy">
+            </label>
+            <label>
+              <span class="updates-icon updates-icon-streams" aria-hidden="true"><span></span></span>
+              <span class="updates-topic-copy"><strong>Streams</strong><small>Highlights and full replays</small></span>
+              <input type="checkbox" name="topic" value="streams">
+            </label>
+          </fieldset>
+          <label class="jz-check" id="updates-consent"><input type="checkbox" name="consent" required> I agree to receive emails about the topics I choose.</label>
+        </fieldset>
+        <div class="updates-actions">
+          <button type="submit" class="jz-button" id="updates-save" disabled><span>Sign up</span><span aria-hidden="true">↗</span></button>
+          <button type="submit" class="jz-button jz-button-alt" id="updates-remove" value="unsubscribe" hidden>Unsubscribe</button>
+        </div>
+        <p class="jz-status" role="status"></p>
+        <a id="updates-manage" hidden>Manage my preferences or unsubscribe</a>
+        <a href="updates.html" id="updates-return" hidden>Back to signup</a>
+      </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

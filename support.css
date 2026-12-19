@@ -1,8 +1,8 @@
 .support-widget {
-  --support-ink: #231b3b;
-  --support-muted: #645a77;
-  --support-accent: #523886;
-  --support-line: #e4daef;
+  --support-ink: var(--sky-ink);
+  --support-muted: var(--sky-muted);
+  --support-accent: var(--sky-action);
+  --support-line: var(--sky-border);
   position: fixed;
   z-index: 80;
   inset-inline-end: max(20px, env(safe-area-inset-right));
@@ -15,7 +15,7 @@
 .support-widget button, .support-admin button { cursor: pointer; }
 .support-widget button:disabled, .support-admin button:disabled { cursor: wait; opacity: .66; }
 .support-widget button:focus-visible, .support-widget [tabindex]:focus-visible,
-.support-admin button:focus-visible, .support-admin [tabindex]:focus-visible { outline: 2px solid #7860bd; outline-offset: 3px; }
+.support-admin button:focus-visible, .support-admin [tabindex]:focus-visible { outline: 2px solid var(--sky-focus); outline-offset: 3px; }
 .support-launcher {
   display: flex;
   min-height: 48px;
@@ -23,15 +23,15 @@
   gap: 8px;
   margin-inline-start: auto;
   padding: 0 16px;
-  border: 1px solid #eee5ff;
+  border: 1px solid var(--sky-border);
   border-radius: 999px;
   color: white;
-  background: linear-gradient(135deg, #453170, #674a9f);
+  background: linear-gradient(135deg, var(--sky-action-hover), var(--sky-action));
   font: inherit;
   font-weight: 800;
-  box-shadow: 0 8px 24px #2b1b6050;
+  box-shadow: 0 8px 24px var(--sky-shadow);
 }
-.support-launcher:hover { background: #4d347e; }
+.support-launcher:hover { background: var(--sky-action-hover); }
 .market-cart-open .support-widget { visibility: hidden; }
 .support-panel {
   position: absolute;
@@ -42,22 +42,22 @@
   overflow: auto;
   overscroll-behavior: contain;
   color: var(--support-ink);
-  background: #fcfafff5;
+  background: #f8fcfff5;
   backdrop-filter: blur(18px);
   border: 1px solid var(--support-line);
   border-radius: 22px;
-  box-shadow: 0 16px 50px #2d224733;
+  box-shadow: 0 16px 50px var(--sky-shadow);
 }
 .support-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   padding: 16px 18px;
-  background: linear-gradient(130deg, #33214f, #5b4091);
+  background: linear-gradient(130deg, var(--sky-ink), var(--sky-action));
   color: white;
 }
 .support-header h2 { margin: 0; color: inherit; font: 800 20px/1.2 Manrope, system-ui, sans-serif; letter-spacing: -.025em; }
-.support-header p { margin: 4px 0 0; color: #eee4fc; font-size: 12px; }
+.support-header p { margin: 4px 0 0; color: var(--sky-soft); font-size: 12px; }
 .support-close { min-width: 34px; min-height: 34px; border: 1px solid #ffffff70; border-radius: 10px; background: #ffffff16; color: white; font: 23px/1 system-ui, sans-serif; }
 .support-tabs { display: flex; gap: 5px; padding: 9px 13px; border-bottom: 1px solid var(--support-line); }
 .support-tabs button {
@@ -70,7 +70,7 @@
   font: inherit;
   font-weight: 750;
 }
-.support-tabs button[aria-pressed="true"] { color: #3f296c; background: #eee5fd; }
+.support-tabs button[aria-pressed="true"] { color: var(--sky-action-hover); background: var(--sky-border); }
 .support-transcript {
   display: flex;
   flex-direction: column;
@@ -87,14 +87,14 @@
   align-self: flex-start;
   max-width: 90%;
   padding: 8px 10px;
-  background: var(--support-other, #f0edf6);
+  background: var(--support-other, var(--sky-canvas));
   border: 1px solid var(--support-line);
   border-radius: 13px 13px 13px 4px;
   overflow-wrap: anywhere;
 }
 .support-bubble.own-message {
   align-self: flex-end;
-  background: var(--support-own, #eae1fa);
+  background: var(--support-own, var(--sky-soft));
   border-radius: 13px 13px 4px;
 }
 .support-bubble-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 9px; color: var(--support-muted); font-size: 11px; }
@@ -121,7 +121,7 @@
   line-height: 1.4;
   outline-offset: 2px;
 }
-.support-form :is(input, textarea, select):focus, .support-queue-controls :is(input, select):focus { outline: 2px solid #7860bd; }
+.support-form :is(input, textarea, select):focus, .support-queue-controls :is(input, select):focus { outline: 2px solid var(--sky-focus); }
 .support-form textarea { resize: vertical; }
 .support-send {
   justify-self: end;
@@ -140,11 +140,11 @@
 .support-update-card h3 { margin: 4px 0; color: var(--support-ink); font: 800 15px/1.2 Manrope, system-ui, sans-serif; letter-spacing: -.01em; }
 
 .support-admin {
-  --support-ink: #16233c;
-  --support-muted: #526281;
-  --support-line: #dbe4f0;
-  --support-own: #e3ecff;
-  --support-other: #f3f6fb;
+  --support-ink: var(--sky-ink);
+  --support-muted: var(--sky-muted);
+  --support-line: var(--sky-border);
+  --support-own: var(--sky-soft);
+  --support-other: var(--sky-canvas);
   display: grid;
   gap: 16px;
   align-items: start;
@@ -172,11 +172,11 @@
   font: inherit;
   text-align: start;
 }
-.support-list-item:hover, .support-list-item[aria-pressed="true"] { background: #f1f5fc; border-color: var(--support-line); }
-.support-list-item[aria-pressed="true"] { box-shadow: inset 3px 0 #5278cf; }
+.support-list-item:hover, .support-list-item[aria-pressed="true"] { background: var(--sky-canvas); border-color: var(--support-line); }
+.support-list-item[aria-pressed="true"] { box-shadow: inset 3px 0 var(--sky-action); }
 .support-list-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; font-size: 13px; overflow-wrap: anywhere; }
-.support-badge { border-radius: 20px; padding: 2px 7px; color: #344a71; background: #e9eef8; font-size: 11px; font-weight: 700; }
-.support-list-item[data-waiting="true"] .support-badge { color: #21478e; background: #dbe7ff; }
+.support-badge { border-radius: 20px; padding: 2px 7px; color: var(--sky-muted); background: var(--sky-soft); font-size: 11px; font-weight: 700; }
+.support-list-item[data-waiting="true"] .support-badge { color: var(--sky-action-hover); background: var(--sky-tint); }
 .support-list-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .support-list-item time, .support-admin-status { color: var(--support-muted); font-size: 12px; }
 .support-admin-status { margin: 0; padding: 0 15px 12px; }

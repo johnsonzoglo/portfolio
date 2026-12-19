@@ -1,10 +1,10 @@
 .academy-page {
-  --bg: #f4f6fc;
-  --ink: #18213b;
-  --ui-quiet: #505b73;
-  --ui-purple: #483496;
-  --ui-lavender: #edf0ff;
-  --ui-border: #dde3f1;
+  --bg: var(--sky-canvas);
+  --ink: var(--sky-ink);
+  --ui-quiet: var(--sky-muted);
+  --ui-purple: var(--sky-action);
+  --ui-lavender: var(--sky-soft);
+  --ui-border: var(--sky-border);
 }
 .academy-page .site-header { border-bottom-color: var(--ui-border); }
 .academy-page .academy-dashboard {
@@ -15,7 +15,7 @@
   border: 1px solid var(--ui-border);
   border-radius: 22px;
   background: #fff;
-  box-shadow: 0 18px 52px #232b5910;
+  box-shadow: 0 18px 52px var(--sky-shadow);
 }
 .academy-sidebar {
   display: flex;
@@ -24,7 +24,7 @@
   padding: 17px 12px;
   border-right: 1px solid var(--ui-border);
   border-radius: 21px 0 0 21px;
-  background: #f3f5fb;
+  background: var(--sky-canvas);
 }
 .academy-sidebar-nav { display: grid; gap: 5px; }
 .academy-sidebar-nav a {
@@ -34,13 +34,13 @@
   padding: 11px 9px;
   border: 1px solid transparent;
   border-radius: 10px;
-  color: #4b5772;
+  color: var(--sky-muted);
   font-size: 13px;
   font-weight: 800;
 }
 .academy-sidebar-nav a span { width: 20px; text-align: center; font-size: 17px; }
 .academy-sidebar-nav a:hover { background: #fff; color: var(--ui-purple); }
-.academy-sidebar-nav a[aria-current] { border-color: #dadff7; background: #e7eafe; color: #35247a; }
+.academy-sidebar-nav a[aria-current] { border-color: var(--sky-border); background: var(--sky-soft); color: var(--sky-action); }
 .academy-sidebar-profile { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 10px 4px 0; border-top: 1px solid var(--ui-border); }
 .academy-sidebar-profile img { flex: none; border-radius: 50%; object-fit: cover; object-position: center 28%; }
 .academy-sidebar-profile :is(strong, small) { display: block; }
@@ -52,8 +52,8 @@
   border-bottom: 1px solid var(--ui-border);
   border-radius: 0 21px 0 0;
   background:
-    radial-gradient(ellipse at 93% 0, #d9d2fb 0, transparent 59%),
-    linear-gradient(112deg, #f8faff, #edf1fe);
+    radial-gradient(ellipse at 93% 0, var(--sky-tint) 0, transparent 59%),
+    linear-gradient(112deg, var(--sky-surface), var(--sky-soft));
 }
 .academy-library-header h1 { margin: 0; font-size: clamp(34px, 5.5vw, 62px); font-weight: 800; line-height: 1; letter-spacing: -.06em; }
 .academy-library-header p { max-width: 52ch; margin: 12px 0 0; color: var(--ui-quiet); font-size: 15px; line-height: 1.55; }
@@ -70,9 +70,9 @@
   min-width: 0;
   min-height: 42px;
   padding: 8px 10px;
-  border: 1px solid #cdd5e8;
+  border: 1px solid var(--sky-control-border);
   border-radius: 9px;
-  background: #f9faff;
+  background: var(--sky-surface);
   color: var(--ink);
   font: 600 13px var(--sans);
 }
@@ -88,7 +88,7 @@
   background: white;
   transition: transform .2s, box-shadow .2s, border-color .2s;
 }
-.academy-course:hover { transform: translateY(-3px); border-color: #b4a6ec; box-shadow: 0 12px 26px #29214c16; }
+.academy-course:hover { transform: translateY(-3px); border-color: var(--sky-control-border); box-shadow: 0 12px 26px var(--sky-shadow); }
 .academy-course-cover {
   display: grid;
   place-items: center;
@@ -96,7 +96,7 @@
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: 9px;
-  background: linear-gradient(135deg, #c1b6f7, #6251a9);
+  background: linear-gradient(135deg, var(--sky-tint), var(--sky-action));
 }
 .academy-course-cover:is([data-cover="first-web-page"], [data-cover="window-portrait"], [data-cover="short-video"]) {
   background-image: url("assets/academy-course-covers.png");
@@ -114,17 +114,17 @@
   padding-left: 2px;
   border: 1px solid #ffffff9c;
   border-radius: 50%;
-  background: #241948bd;
+  background: #082337bd;
   color: white;
   font-size: 13px;
 }
 .academy-course-copy { flex: 1; padding: 11px 6px; }
-.academy-course-topic { margin: 0; color: #514096; font-size: 11px; font-weight: 800; }
+.academy-course-topic { margin: 0; color: var(--sky-action); font-size: 11px; font-weight: 800; }
 .academy-course h2 { margin: 5px 0 0; font-size: clamp(16px, 1.8vw, 21px); letter-spacing: -.035em; line-height: 1.25; }
 .academy-course-description { margin: 7px 0 10px; color: var(--ui-quiet); line-height: 1.5; font-size: 13px; }
 .academy-course-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .academy-course-tags span { padding: 4px 6px; border-radius: 6px; background: #e3f3ed; color: #176148; font-size: 10px; font-weight: 800; }
-.academy-course-tags [data-access="paid"] { background: #ede7fc; color: #4e328b; }
+.academy-course-tags [data-access="paid"] { background: var(--sky-soft); color: var(--sky-action); }
 .academy-course-footer {
   display: flex;
   justify-content: space-between;
@@ -138,15 +138,15 @@
 .academy-course-progress { color: var(--ui-quiet); }
 .academy-course-action { color: var(--ui-purple); font-weight: 800; }
 .academy-course:hover .academy-course-action { text-decoration: underline; text-underline-offset: 4px; }
-.academy-library-empty { padding: 22px; border: 1px dashed #cbd4eb; border-radius: 13px; background: #f8faff; }
+.academy-library-empty { padding: 22px; border: 1px dashed var(--sky-border); border-radius: 13px; background: var(--sky-surface); }
 .academy-library-empty h2 { margin: 0 0 8px; font-size: 20px; }
 .academy-library-empty p { margin: 0 0 13px; color: var(--ui-quiet); font-size: 14px; }
 .academy-library-empty .academy-control { display: inline-block; }
 
 .academy-page .academy-workspace { padding: clamp(14px, 3vw, 28px); }
 .academy-workspace h2 { margin: 0; font-size: clamp(26px, 3.6vw, 44px); line-height: 1.08; letter-spacing: -.055em; }
-.academy-page .academy-curriculum { background: #f0f3ff; }
-.academy-page .academy-curriculum a[aria-current] { outline: 1px solid #d9def9; }
+.academy-page .academy-curriculum { background: var(--sky-canvas); }
+.academy-page .academy-curriculum a[aria-current] { outline: 1px solid var(--sky-border); }
 @media (max-width: 1020px) { .academy-courses { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 800px) {
   .academy-page .academy-dashboard { grid-template-columns: minmax(0, 1fr); min-height: 0; margin-top: 16px; }
@@ -167,7 +167,7 @@
 .academy-workspace-header a { display: inline-block; margin-bottom: 9px; color: var(--ui-purple); font-weight: 800; font-size: 13px; }
 .academy-workspace-header h2 { margin-bottom: 0; }
 .academy-workspace-header label { display: grid; gap: 5px; font-size: 12px; font-weight: 800; }
-.academy-workspace-header progress { width: min(220px, 100%); height: 12px; accent-color: #7650a9; }
+.academy-workspace-header progress { width: min(220px, 100%); height: 12px; accent-color: var(--sky-action); }
 .academy-learning-layout, .academy-editor-layout:not([hidden]) { display: grid; grid-template-columns: minmax(0, .38fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .academy-curriculum, .academy-lesson-panel, .academy-editor-card {
   min-width: 0;
@@ -177,7 +177,7 @@
   background: white;
   box-shadow: var(--ui-shadow);
 }
-.academy-curriculum { background: #f0ebfa; }
+.academy-curriculum { background: var(--sky-soft); }
 .academy-curriculum ol, #adminCourseList { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
 .academy-curriculum a { display: block; padding: 10px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; }
 .academy-curriculum a:hover, .academy-curriculum a[aria-current] { background: white; color: var(--ui-purple); }
@@ -203,18 +203,18 @@
 .academy-access-panel form + p:empty { display: none; }
 .academy-access-panel #academyPurchaseForm {
   padding: 12px;
-  border: 1px solid #d4c9ef;
+  border: 1px solid var(--sky-border);
   border-radius: 10px;
   background: #ffffff86;
 }
-.academy-access-panel #academyUnlockForm { padding-top: 12px; border-top: 1px solid #d4c9ef; }
+.academy-access-panel #academyUnlockForm { padding-top: 12px; border-top: 1px solid var(--sky-border); }
 .academy-reading { max-width: 68ch; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.75; color: var(--ui-quiet); }
 .academy-lesson-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
-.academy-control { padding: 9px 12px; border: 1px solid var(--ui-border); border-radius: 8px; background: #f8f5ff; color: var(--ui-purple); font-weight: 800; font-size: 13px; cursor: pointer; }
+.academy-control { padding: 9px 12px; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--sky-surface); color: var(--ui-purple); font-weight: 800; font-size: 13px; cursor: pointer; }
 .academy-control:hover, .academy-control[aria-pressed="true"] { background: var(--ui-lavender); }
 .academy-control:disabled { opacity: .5; cursor: default; }
 .academy-control.academy-primary { background: var(--ui-purple); border-color: var(--ui-purple); color: white; }
-.academy-control.academy-primary:hover { background: #543e82; }
+.academy-control.academy-primary:hover { background: var(--sky-action-hover); }
 .academy-notes { display: grid; gap: 7px; margin-top: 25px; font-weight: 800; }
 .academy-notes small { color: var(--ui-quiet); font-weight: 500; }
 .academy-notes textarea, .academy-course-form :is(input:not([type=checkbox]), textarea, select) {
@@ -222,7 +222,7 @@
   padding: 10px 12px;
   border: 1px solid var(--ui-border);
   border-radius: 8px;
-  background: #faf9fc;
+  background: var(--sky-surface);
   color: var(--ui-ink);
   font: 500 14px/1.5 var(--sans);
 }
@@ -251,3 +251,9 @@
 @media (max-width: 720px) {
   .academy-learning-layout, .academy-editor-layout:not([hidden]), .academy-editor-fields { grid-template-columns: minmax(0, 1fr); }
 }
+.academy-project { margin-top: 24px; padding: 20px; border: 1px solid var(--sky-border); border-radius: 14px; background: var(--sky-soft); color: var(--sky-ink); scroll-margin-top: 24px; }
+.academy-project h4 { font-size: 1.3rem; margin-block: 6px 12px; }
+.academy-project ul { display: grid; gap: 9px; list-style: none; padding: 0; }
+.academy-project li label { display: flex; align-items: baseline; gap: 9px; }
+.academy-project input { accent-color: var(--sky-action); }
+.academy-project-link { display: inline-flex; margin-top: 10px; }

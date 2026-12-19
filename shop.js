@@ -1,3 +1,5 @@
+import { createProductThumbnail, readMarketCart, saveMarketCart } from './market-cart.js';
+
 const grid = document.querySelector('#productGrid');
 const filters = [...document.querySelectorAll('.filter')];
 const search = document.querySelector('#marketSearch');
@@ -18,32 +20,19 @@ const cartStatus = document.querySelector('#cartStatus');
 const details = document.querySelector('#marketProductDialog');
 const detailAdd = details.querySelector('[data-product-add]');
 const detailCart = details.querySelector('[data-product-cart]');
+const detailLink = details.querySelector('[data-product-link]');
 const detailStatus = details.querySelector('.market-product-status');
 const pageRegions = document.querySelectorAll('.shop-header, .shop-page > main');
-const cartKey = 'jz-market-cart';
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', trailingZeroDisplay: 'stripIfInteger' });
 
 let products = [];
 let loaded = false;
-let cart = readCart();
+let cart = readMarketCart();
 let focusBeforeCart;
 let noticeTimer;
 let selectedProduct;
 const requestedCategory = new URLSearchParams(location.search).get('category');
 let currentFilter = filters.some(button => button.dataset.filter === requestedCategory) ? requestedCategory : 'all';
-
-function readCart() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(cartKey) || '[]');
-    if (!Array.isArray(saved)) return [];
-    return saved.filter(item => item && typeof item.id === 'string').map(item => ({
-      id: item.id,
-      quantity: Math.max(1, Math.floor(Number(item.quantity) || 1))
-    }));
-  } catch {
-    return [];
-  }
-}
 
 function esc(value) {
   return String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
@@ -98,6 +87,9 @@ function productAction(product) {
 
 function showProduct(product) {
   selectedProduct = product;
+  detailLink.href = 'product.html?id=' + encodeURIComponent(product.id);
+  detailLink.textContent = product.category === 'cars' && product.stock > 0 ? 'Request a viewing' : 'Open listing';
+  if (product.category === 'cars' && product.stock > 0) detailLink.hash = 'viewing';
   const visual = details.querySelector('[data-product-visual]');
   visual.innerHTML = art(product);
   visual.querySelector('img')?.removeAttribute('loading');
@@ -150,7 +142,7 @@ function renderProducts() {
       <div class="market-card-photo">${art(product)}${product.condition ? `<span class="market-condition">${esc(product.condition)}</span>` : ''}</div>
       <div class="product-info">
         <p class="market-product-category">${esc(product.category)}</p>
-        <h3>${esc(product.name)}</h3>
+        <h3><a class="market-listing-link" href="product.html?id=${encodeURIComponent(product.id)}">${esc(product.name)}</a></h3>
         <p class="market-card-summary">${esc(summary)}</p>
         <div class="market-product-meta"><strong>${money(product.price)}</strong><span class="stock-note" data-stock="${state}">${stock}</span></div>
       </div>
@@ -166,21 +158,30 @@ function renderCart() {
   const rows = cart.map(item => ({ ...item, product: products.find(product => product.id === item.id) }));
   cartItems.innerHTML = rows.map(({ product, quantity }) => `
     <div class="cart-item">
-      <div><h3>${esc(product.name)}</h3><p>${money(product.price)} each</p>
+      <div class="cart-item-photo"></div>
+      <div class="cart-item-details">
+        <h3><a href="product.html?id=${encodeURIComponent(product.id)}">${esc(product.name)}</a></h3>
+        <p>${money(product.price)} each</p>
         <div class="qty">
           <button type="button" aria-label="Decrease quantity" data-qty="-1" data-id="${esc(product.id)}">−</button>
           <span>${quantity}</span>
           <button type="button" aria-label="Increase quantity" data-qty="1" data-id="${esc(product.id)}" aria-disabled="${quantity >= product.stock}">+</button>
         </div>
       </div>
-      <button type="button" data-remove="${esc(product.id)}">Remove</button>
+      <div class="cart-item-end">
+        <strong>${money(product.price * quantity)}</strong>
+        <button type="button" data-remove="${esc(product.id)}" aria-label="Remove ${esc(product.name)} from cart">Remove</button>
+      </div>
     </div>`).join('');
+  for (const [index, slot] of cartItems.querySelectorAll('.cart-item-photo').entries()) {
+    slot.append(createProductThumbnail(rows[index].product));
+  }
   cartCount.textContent = cart.reduce((sum, item) => sum + item.quantity, 0);
   cartTotal.textContent = money(rows.reduce((sum, row) => sum + row.product.price * row.quantity, 0));
   cartEmpty.hidden = rows.length > 0;
   cartFooter.hidden = rows.length === 0;
   try {
-    localStorage.setItem(cartKey, JSON.stringify(cart));
+    saveMarketCart(cart);
   } catch {
     // The cart remains available during this visit.
   }
@@ -324,6 +325,7 @@ fetch('/api/products').then(response => {
   loaded = true;
   renderProducts();
   renderCart();
+  if (new URLSearchParams(location.search).get('cart') === 'open') openCart();
 }).catch(() => {
   grid.innerHTML = '<p class="load-error" role="status">The market could not load. Please refresh the page.</p>';
 }).finally(() => {

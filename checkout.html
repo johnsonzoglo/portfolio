@@ -3,20 +3,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f0f1f8">
+  <meta name="theme-color" content="#e0f2fe">
   <title>Checkout — JZ Market</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="sky-blue.css">
+  <link rel="icon" type="image/png" href="assets/jz-logo.png">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="interface.css">
   <link rel="stylesheet" href="checkout.css">
   <link rel="stylesheet" href="support.css">
   <script type="module" src="support-widget.js"></script>
+  <link rel="stylesheet" href="page-transition.css">
 </head>
 <body class="checkout-page">
+  <script src="page-transition.js"></script>
   <header class="checkout-header">
-    <a class="brand" href="shop.html"><span>JZ</span><i>MARKET</i></a>
+    <a class="brand" href="shop.html"><img class="site-logo" src="assets/jz-logo.png" alt="JZ" width="42" height="42"><i>MARKET</i></a>
     <a class="checkout-back" href="shop.html#catalog">← Continue shopping</a>
   </header>
   <main class="checkout-shell">
@@ -66,6 +70,6 @@
       <small>Delivery, discounts, and configured tax are calculated when you place your order request. Payment comes after confirmation.</small>
     </aside>
   </main>
-  <script src="checkout.js"></script>
+  <script type="module" src="checkout.js"></script>
 </body>
 </html>

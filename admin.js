@@ -39,6 +39,7 @@ function showDashboard(user){
     $('#accountName').textContent = name;
     $('#accountAvatar').textContent = initials(name);
     $('#accountRole').textContent = { owner: 'Owner', manager: 'Manager', staff: 'Staff' }[user.role] || 'Administrator';
+    $('[data-view="newsletter"]').hidden = user.role !== 'owner';
   }
   mountAdminTool(activeView);
   loadAll();
@@ -225,8 +226,9 @@ const viewMeta = {
   portfolio: ['Portfolio previews', 'Content'],
   academy: ['Academy courses', 'Content'],
   operations: ['Operations', 'Market'],
-  support: ['Customer chat', 'Support'],
+  support: ['Customer inbox', 'Support'],
   updates: ['Site updates', 'Support'],
+  newsletter: ['Email subscribers', 'Support'],
   team: ['Team access', 'Settings']
 };
 const adminTools = {
@@ -235,6 +237,7 @@ const adminTools = {
   operations: () => import('./operations.js'),
   support: () => import('./support-admin.js').then(module => ({ default: module.mountInbox })),
   updates: () => import('./support-admin.js').then(module => ({ default: module.mountUpdates })),
+  newsletter: () => import('./newsletter-admin.js'),
   team: () => import('./team.js')
 };
 const publicToolLinks = {
@@ -322,10 +325,19 @@ sidebar.addEventListener('click', event => {
 document.addEventListener('click',event=>{const button=event.target.closest('[data-go-view]');if(button)location.hash=button.dataset.goView;const quickEdit=event.target.closest('[data-quick-edit]');if(quickEdit)openEditor(products.find(product=>product.id===quickEdit.dataset.quickEdit))});
 
 function openEditor(product){
+  $('#productImages').value = product?.images?.join('\n') || '';
+  $('#productGalleryFiles').value = '';
+  $('#productYear').value = product?.vehicle?.year || '';
+  $('#productMileage').value = product?.vehicle?.mileage || '';
+  $('#productLocation').value = product?.vehicle?.location || '';
   closeStreamEditor();$('#editorTitle').textContent=product?'Edit product':'Add product';$('#productId').value=product?.id||'';$('#productName').value=product?.name||'';$('#productCategory').value=product?.category||'phones';$('#productPrice').value=product?.price??'';$('#productStock').value=product?.stock??0;$('#productCondition').value=product?.condition||'new';$('#productDescription').value=product?.description||'';$('#productImage').value=product?.image||'';$('#productActive').checked=product?.active!==false;$('#productPhoto').value='';$('#photoName').textContent=product?.image?'Keep current image or choose a replacement':'Choose product image';$('#editorMessage').textContent='';editor.classList.add('open');editorOverlay.classList.add('open');editor.setAttribute('aria-hidden','false');setTimeout(()=>$('#productName').focus(),200);
 }
 function closeEditor(){editor.classList.remove('open');editorOverlay.classList.remove('open');editor.setAttribute('aria-hidden','true')}
 function openStreamEditor(stream){
+  $('#streamHighlightTitle').value = stream?.highlight?.title || '';
+  $('#streamHighlightStart').value = stream?.highlight?.start ?? '';
+  $('#streamHighlightEnd').value = stream?.highlight?.end ?? '';
+  $('#streamHighlightFields').open = Boolean(stream?.highlight);
   closeEditor();$('#streamEditorTitle').textContent=stream?'Edit stream':'Upload stream';$('#streamId').value=stream?.id||'';$('#streamTitle').value=stream?.title||'';$('#streamGame').value=stream?.game||'';$('#streamDate').value=stream?.date||new Date().toISOString().slice(0,10);$('#streamPublished').checked=stream?.published!==false;$('#streamFeatured').checked=Boolean(stream?.featured);$('#streamFile').value='';$('#streamFile').required=!stream;$('#streamUploadField').hidden=Boolean(stream);$('#streamFileName').textContent='Choose replay video';$('#streamSaveLabel').textContent=stream?'Save changes':'Upload stream';$('#streamEditorMessage').textContent='';streamEditor.classList.add('open');editorOverlay.classList.add('open');streamEditor.setAttribute('aria-hidden','false');setTimeout(()=>$('#streamTitle').focus(),200);
 }
 function closeStreamEditor(){streamEditor.classList.remove('open');editorOverlay.classList.remove('open');streamEditor.setAttribute('aria-hidden','true')}
@@ -386,12 +398,28 @@ $('#streamsTable').addEventListener('click',async event=>{
 $('#ordersList').addEventListener('click',event=>{const button=event.target.closest('[data-expand]');if(button)button.closest('.order-card').classList.toggle('open')});
 $('#ordersList').addEventListener('change',async event=>{if(event.target.dataset.status){await api(`/api/admin/orders/${event.target.dataset.status}`,{method:'PATCH',body:JSON.stringify({status:event.target.value})});orders=await api('/api/admin/orders');renderAll()}});
 $('#productPhoto').addEventListener('change',event=>{$('#photoName').textContent=event.target.files[0]?.name||'Choose product image'});
+async function uploadProductPhoto(file) {
+  const data = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+  return (await api('/api/admin/upload', { method: 'POST', body: JSON.stringify({ data }) })).url;
+}
+
 $('#productForm').addEventListener('submit',async event=>{
   event.preventDefault();const message=$('#editorMessage'),button=event.submitter;message.textContent='';button.disabled=true;
   try{
     let image=$('#productImage').value,file=$('#productPhoto').files[0];
-    if(file){const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)});image=(await api('/api/admin/upload',{method:'POST',body:JSON.stringify({data})})).url}
+    const images = $('#productImages').value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+    const galleryFiles = Array.from($('#productGalleryFiles').files);
+    if (images.length + galleryFiles.length > 8) throw new Error('Choose up to eight additional photos.');
+    if (file) image = await uploadProductPhoto(file);
+    for (const galleryFile of galleryFiles) images.push(await uploadProductPhoto(galleryFile));
     const id=$('#productId').value,payload={name:$('#productName').value,category:$('#productCategory').value,price:Number($('#productPrice').value),stock:Number($('#productStock').value),condition:$('#productCondition').value,description:$('#productDescription').value,image,active:$('#productActive').checked};
+    payload.images = images;
+    payload.vehicle = { year: $('#productYear').value, mileage: $('#productMileage').value, location: $('#productLocation').value };
     await api(id?`/api/admin/products/${id}`:'/api/admin/products',{method:id?'PUT':'POST',body:JSON.stringify(payload)});products=await api('/api/admin/products');renderAll();closeEditor();event.target.reset();
   }catch(error){message.textContent=error.message}finally{button.disabled=false}
 });
@@ -399,6 +427,9 @@ $('#streamFile').addEventListener('change',event=>{$('#streamFileName').textCont
 $('#streamForm').addEventListener('submit',async event=>{
   event.preventDefault();const id=$('#streamId').value,file=$('#streamFile').files[0],message=$('#streamEditorMessage'),button=event.submitter,payload={title:$('#streamTitle').value,game:$('#streamGame').value,date:$('#streamDate').value,published:$('#streamPublished').checked,featured:$('#streamFeatured').checked};message.textContent='';button.disabled=true;$('#streamUploadMeter').hidden=Boolean(id);
   try{
+    payload.highlightTitle = $('#streamHighlightTitle').value.trim();
+    payload.highlightStart = $('#streamHighlightStart').value;
+    payload.highlightEnd = $('#streamHighlightEnd').value;
     if(id)await api(`/api/admin/streams/${id}`,{method:'PATCH',body:JSON.stringify(payload)});
     else{
       if(!file)throw new Error('Choose a replay video.');

@@ -17,10 +17,10 @@ const publicConversation = conversation => conversation ? {
 } : null;
 
 function inboxEntry(conversation) {
-  const { id, name, email, status, updatedAt, messages } = conversation;
+  const { id, name, email, status, updatedAt, messages, channel } = conversation;
   const last = messages.at(-1);
   return {
-    id, name, email, status, updatedAt,
+    id, name, email, status, updatedAt, channel,
     preview: last.text.slice(0, 140),
     needsReply: status === 'open' && last.sender === 'customer'
   };
@@ -139,6 +139,23 @@ module.exports = function supportStore(file, { json, body, onNewChat }) {
     return send(res, response);
   }
 
+  async function createInquiry(req, { name, email, message, messageId, channel }) {
+    if (!messageIdPattern.test(messageId)) return fail(400, 'Invalid request. Refresh and try again.');
+    const response = await change(store => {
+      if (store.conversations.some(item => item.inquiryId === messageId)) return result(200, { ok: true });
+      if (!allowNewChat(req)) return fail(429, 'Too many requests. Try again in a minute.');
+      const id = crypto.randomUUID();
+      const createdAt = timestamp();
+      store.conversations.push({
+        id, inquiryId: messageId, channel, name, email, status: 'open', updatedAt: createdAt,
+        messages: [{ id: messageId, sender: 'customer', text: message, createdAt }]
+      });
+      return { ...result(201, { ok: true }, true), newChatId: id };
+    });
+    if (response.newChatId) await onNewChat(response.newChatId);
+    return response;
+  }
+
   async function inbox(req, res, id, user) {
     if (req.method === 'GET') {
       const { conversations } = await read();
@@ -216,5 +233,5 @@ module.exports = function supportStore(file, { json, body, onNewChat }) {
       conversation.messages.at(-1)?.sender === 'customer').length;
   }
 
-  return { customerChat, inbox, updates, pendingCount };
+  return { customerChat, createInquiry, inbox, updates, pendingCount };
 };

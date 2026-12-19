@@ -5,6 +5,7 @@ data/academy.json.*.tmp
 data/academy-videos/
 data/academy-purchase-requests.json*
 data/support.json*
+data/newsletter.json*
 data/lesson-payments.json*
 data/customer-outbox.json*
 data/customer-link-key

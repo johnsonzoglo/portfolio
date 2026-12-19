@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e0f2fe">
+  <meta name="description" content="{{DESCRIPTION}}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="JZ Market">
+  <meta property="og:title" content="{{TITLE}}">
+  <meta property="og:description" content="{{DESCRIPTION}}">
+  <meta property="og:url" content="{{CANONICAL}}">
+  {{SHARE_IMAGE}}
+  <link rel="canonical" href="{{CANONICAL}}">
+  <title>{{TITLE}}</title>
+  <link rel="stylesheet" href="sky-blue.css">
+  <link rel="icon" type="image/png" href="assets/jz-logo.png">
+  <link rel="stylesheet" href="growth.css">
+  <script type="module" src="product.js"></script>
+  <link rel="stylesheet" href="page-transition.css">
+</head>
+<body class="jz-page">
+  <script src="page-transition.js"></script>
+  <header class="jz-header"><div class="jz-wrap">
+    <a class="jz-brand" href="shop.html"><img class="site-logo" src="assets/jz-logo.png" alt="" width="42" height="42"> JZ Market</a>
+    <nav class="jz-nav" aria-label="Market navigation"><a href="shop.html#catalog">Catalog</a><a href="shop.html?cart=open#catalog">My cart</a><a href="order.html">Track an order</a></nav>
+  </div></header>
+  <main class="jz-wrap">
+    <a href="shop.html#catalog">← Back to the catalog</a>
+    <p id="listing-status" role="status">{{LISTING_STATUS}}</p>
+    <article class="jz-product" id="listing" hidden>
+      <div class="jz-card">
+        <figure class="jz-product-visual"><img id="listing-photo" alt="" hidden><span id="listing-photo-label">No product photo available</span></figure>
+        <div class="jz-gallery" id="listing-gallery" role="group" aria-label="Product photos" hidden></div>
+      </div>
+      <div class="jz-card">
+        <p id="listing-category"></p>
+        <h1 id="listing-name"></h1>
+        <div class="jz-product-meta"><strong class="jz-price" id="listing-price"></strong><span class="jz-availability" id="listing-stock"></span></div>
+        <dl class="jz-specs" id="vehicle-specs" hidden></dl>
+        <div id="listing-description"></div>
+        <div class="jz-actions">
+          <button type="button" class="jz-button" id="listing-add" hidden>Add to cart</button>
+          <a href="#viewing" class="jz-button" id="viewing-link" hidden>Request a viewing</a>
+          <button type="button" class="jz-button jz-button-alt" id="listing-share">Copy listing link</button>
+        </div>
+        <p id="listing-action-status" class="jz-status" role="status"></p>
+      </div>
+    </article>
+    <section id="viewing" class="jz-card jz-panel" aria-labelledby="viewing-title" hidden>
+      <h2 id="viewing-title">Request a viewing</h2>
+      <p>Leave your details so Johnson can confirm a time and location by email.</p>
+      <form class="jz-form" id="viewing-form" method="post">
+        <div class="jz-form-row">
+          <label>Name<input name="name" autocomplete="name" maxlength="80" required></label>
+          <label>Email<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+        </div>
+        <div class="jz-form-row">
+          <label>Preferred date (optional)<input name="preferredDate" type="date"></label>
+          <label>Phone (optional)<input name="phone" type="tel" maxlength="40" autocomplete="tel"></label>
+        </div>
+        <label>Questions or availability (optional)<textarea name="message" maxlength="1500" rows="3"></textarea></label>
+        <button type="submit" class="jz-button" disabled>Send viewing request</button>
+        <p class="jz-status" role="status"></p>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

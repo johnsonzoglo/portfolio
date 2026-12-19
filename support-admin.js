@@ -63,11 +63,13 @@ export async function mountInbox(root, request) {
     current = conversation;
     select('[data-customer]').textContent = conversation.name;
     const email = select('[data-customer-email]');
-    email.textContent = conversation.email;
+    email.textContent = conversation.channel ? 'Reply by email to ' + conversation.email : conversation.email;
+    if (conversation.email) email.href = 'mailto:' + encodeURIComponent(conversation.email).replace('%40', '@');
+    else email.removeAttribute('href');
     email.hidden = !conversation.email;
     const closed = conversation.status === 'closed';
     toggle.textContent = closed ? 'Reopen conversation' : 'Close conversation';
-    form.hidden = closed;
+    form.hidden = closed || Boolean(conversation.channel);
     thread.hidden = false;
     blank.hidden = true;
     renderTranscript(transcript, conversation.messages, 'support', conversation.name);

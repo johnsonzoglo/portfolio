@@ -42,6 +42,9 @@ export default async function mountOperations(root, request) {
     for (const key of ['currency', 'lowStockThreshold', 'taxRate', 'contactEmail', 'contactPhone', 'bankInstructions']) {
       settingsForm.elements[key].value = settings[key] ?? '';
     }
+    for (const [field, service] of Object.entries({ serviceWeb: 'web', servicePhoto: 'photo', serviceContent: 'content' })) {
+      settingsForm.elements[field].value = settings.servicePrices?.[service] ?? '';
+    }
     settingsForm.elements.deliveryZones.value = settings.deliveryZones.map(zone => `${zone.id} | ${zone.name} | ${zone.fee}`).join('\n');
     select('#auditList').innerHTML = audit.map(entry =>
       `<div class="list-row"><strong>${escape(entry.action)}</strong><span>${escape(entry.user)}</span><span>${escape(entry.detail)}</span><small>${new Date(entry.at).toLocaleString()}</small></div>`
@@ -103,6 +106,10 @@ export default async function mountOperations(root, request) {
     event.preventDefault();
     run(async () => {
       const data = Object.fromEntries(new FormData(settingsForm));
+      data.servicePrices = { web: data.serviceWeb, photo: data.servicePhoto, content: data.serviceContent };
+      delete data.serviceWeb;
+      delete data.servicePhoto;
+      delete data.serviceContent;
       data.deliveryZones = data.deliveryZones.split('\n').map(line => {
         const [id, name, fee] = line.split('|').map(part => part.trim());
         return { id, name, fee: Number(fee) };

@@ -1,3 +1,5 @@
+import { createProductThumbnail } from './market-cart.js';
+
 const form = document.querySelector('#checkoutForm');
 const submit = form.querySelector('[type=submit]');
 const message = document.querySelector('#checkoutMessage');
@@ -31,24 +33,13 @@ function renderOrder(products) {
     row.className = 'summary-item';
     const details = document.createElement('div');
     details.className = 'summary-product';
-    const thumb = document.createElement('span');
-    thumb.className = 'summary-thumb';
-    thumb.setAttribute('aria-hidden', 'true');
-    thumb.textContent = product.name.slice(0, 2).toUpperCase();
-    if (product.image) {
-      const image = document.createElement('img');
-      image.alt = '';
-      image.addEventListener('error', () => image.remove(), { once: true });
-      image.addEventListener('load', () => thumb.replaceChildren(image), { once: true });
-      image.src = product.image;
-    }
     const text = document.createElement('div');
     const name = document.createElement('h3');
     name.textContent = product.name;
     const quantityText = document.createElement('p');
     quantityText.textContent = `Quantity ${quantity}`;
     text.append(name, quantityText);
-    details.append(thumb, text);
+    details.append(createProductThumbnail(product), text);
     const price = document.createElement('strong');
     price.textContent = currency.format(product.price * quantity);
     row.append(details, price);

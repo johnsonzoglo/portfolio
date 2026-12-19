@@ -40,11 +40,11 @@
   padding: 9px 10px;
   border: 1px solid var(--ui-border);
   border-radius: 8px;
-  background: #faf9fd;
+  background: var(--sky-surface);
   color: var(--ui-ink);
   font: 500 13px var(--sans);
 }
-#portfolioMediaFields .media-upload input { background: #f2edf9; }
+#portfolioMediaFields .media-upload input { background: var(--sky-soft); }
 #portfolioMediaFields small { display: block; color: var(--ui-quiet); line-height: 1.5; }
 .media-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .media-editor-actions button {
@@ -52,13 +52,13 @@
   border: 1px solid var(--ui-border);
   border-radius: 9px;
   color: var(--ui-purple);
-  background: #f7f2ff;
+  background: var(--sky-soft);
   font-weight: 800;
   font-size: 13px;
   cursor: pointer;
 }
 .media-editor-actions .media-save { border-color: var(--ui-purple); background: var(--ui-purple); color: white; }
-.media-editor-actions .media-save:hover { background: #543e82; }
+.media-editor-actions .media-save:hover { background: var(--sky-action-hover); }
 .media-editor-actions button:disabled { opacity: .55; cursor: default; }
 #portfolioSaveStatus { margin: 12px 0 0; color: var(--ui-purple); font-size: 13px; font-weight: 700; line-height: 1.45; }
 .media-preview-card { position: sticky; top: 18px; }

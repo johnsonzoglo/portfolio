@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Hire Johnson Zoglo for web development, photography, or content production.">
+  <meta name="theme-color" content="#e0f2fe">
+  <title>Work with me | Johnson Zoglo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="sky-blue.css">
+  <link rel="icon" type="image/png" href="assets/jz-logo.png">
+  <link rel="stylesheet" href="growth.css">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="work-with-me.css">
+  <script type="module" src="work-with-me.js"></script>
+  <link rel="stylesheet" href="page-transition.css">
+</head>
+<body class="jz-page studio-page">
+  <script src="page-transition.js"></script>
+  <header class="studio-header">
+    <div class="studio-shell studio-header-inner">
+      <a class="studio-brand" href="index.html" aria-label="JZ Studio home"><img class="site-logo" src="assets/jz-logo.png" alt="" width="36" height="36"> Studio</a>
+      <nav class="studio-nav" aria-label="Main navigation">
+        <a href="index.html#work">Selected work</a><a href="#services">Services</a><a href="learn.html">Academy</a><a href="shop.html">Market</a><a href="streams.html">Streams</a>
+      </nav>
+      <a href="#project" class="jz-button studio-header-action">Start a project <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main class="studio-shell">
+    <section class="studio-hero" aria-labelledby="studio-title">
+      <div class="studio-hero-copy">
+        <p class="studio-owner">Johnson Zoglo <span></span> Accra, Ghana</p>
+        <h1 id="studio-title">Work <em>with me.</em></h1>
+        <p>I design websites, shoot portraits, and produce content for people and brands. Tell me what you’re making and I’ll help you scope it.</p>
+        <div class="studio-hero-actions">
+          <a href="#project" class="jz-button">Send a project inquiry <span aria-hidden="true">↗</span></a>
+          <a href="#services">Explore services <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+      <div class="studio-portrait">
+        <img src="assets/johnson-zoglo-portrait.png" alt="Johnson Zoglo in his studio" fetchpriority="high">
+      </div>
+    </section>
+
+    <section class="studio-services" id="services" aria-labelledby="services-title">
+      <h2 id="services-title">Services</h2>
+      <div class="studio-grid">
+        <article class="studio-service">
+          <img class="studio-service-image" src="assets/studio-services/website-launch.jpg" alt="" width="860" height="575" decoding="async">
+          <div class="studio-service-copy">
+            <h3>Website launch</h3>
+            <p>A responsive portfolio, landing page, or small business site. Includes design, development, and a handover.</p>
+            <p class="studio-price" data-price="web" hidden></p>
+            <a href="#project" class="studio-service-link" data-service="web">Request a website quote <span aria-hidden="true">↗</span></a>
+          </div>
+        </article>
+        <article class="studio-service">
+          <img class="studio-service-image studio-portrait-example" src="assets/studio-services/portrait-session.jpg" alt="" width="860" height="575" decoding="async">
+          <div class="studio-service-copy">
+            <h3>Portrait session</h3>
+            <p>Portraits and personal brand photography, with a session plan and a curated set of edited images.</p>
+            <p class="studio-price" data-price="photo" hidden></p>
+            <a href="#project" class="studio-service-link" data-service="photo">Request a photography quote <span aria-hidden="true">↗</span></a>
+          </div>
+        </article>
+        <article class="studio-service">
+          <img class="studio-service-image" src="assets/studio-services/content-production.jpg" alt="" width="860" height="575" decoding="async">
+          <div class="studio-service-copy">
+            <h3>Content production</h3>
+            <p>Short videos, product visuals, or creator content. We’ll agree on the concept, deliverables, and format.</p>
+            <p class="studio-price" data-price="content" hidden></p>
+            <a href="#project" class="studio-service-link" data-service="content">Request a content quote <span aria-hidden="true">↗</span></a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="project" class="studio-project" aria-labelledby="project-title">
+      <div class="studio-project-intro">
+        <h2 id="project-title">Tell me about your project.</h2>
+        <p>Share what you need and any dates you’re working toward. I’ll reply by email to discuss the scope and quote.</p>
+        <a href="mailto:email@johnsonzoglo.com">email@johnsonzoglo.com <span aria-hidden="true">↗</span></a>
+      </div>
+      <form class="jz-form" id="project-form" method="post">
+        <div class="jz-form-row">
+          <label>Name<input name="name" autocomplete="name" maxlength="80" required></label>
+          <label>Email<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+        </div>
+        <label>Service<select name="service" required><option value="">Choose a service</option><option value="web">Website design and development</option><option value="photo">Photography</option><option value="content">Content production</option><option value="other">Something else</option></select></label>
+        <div class="jz-form-row">
+          <label><span>Budget <small>Optional</small></span><input name="budget" maxlength="80"></label>
+          <label><span>Timeline <small>Optional</small></span><input name="timeline" maxlength="80"></label>
+        </div>
+        <label>What would you like to make?<textarea name="message" rows="5" maxlength="1500" required></textarea></label>
+        <button class="jz-button" type="submit" disabled>Send project inquiry <span aria-hidden="true">↗</span></button>
+        <p class="jz-status" role="status"></p>
+      </form>
+    </section>
+  </main>
+  <footer class="studio-footer studio-shell">
+    <a href="index.html">Johnson Zoglo</a><a href="updates.html">Get JZ email updates <span aria-hidden="true">↗</span></a>
+  </footer>
+</body>
+</html>

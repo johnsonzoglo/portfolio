@@ -14,6 +14,7 @@ const STREAMS_FILE = path.join(DATA, 'streams.json');
 const PORTFOLIO_MEDIA = path.join(DATA, 'portfolio-media');
 const ACADEMY_VIDEOS = path.join(DATA, 'academy-videos');
 const ACADEMY_REQUESTS = path.join(DATA, 'academy-purchase-requests.json');
+const NEWSLETTER_FILE = path.join(DATA, 'newsletter.json');
 const ADMIN_SECTION_REDIRECTS = new Map([
   ['/portfolio-admin.html', 'portfolio'],
   ['/academy-admin.html', 'academy'],
@@ -42,6 +43,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 const sessions = new Map();
 const loginAttempts = new Map();
 const checkoutAttempts = new Map();
+const newsletterAttempts = new Map();
 let writeQueue = Promise.resolve();
 let academyRequestQueue = Promise.resolve();
 let orderQueue = Promise.resolve();
@@ -69,7 +71,7 @@ const writeJson = (file, value) => {
   const task = writeQueue.then(async () => {
     const temporary = `${file}.tmp`;
     try {
-      const privateData = [USERS_FILE, ORDERS_FILE, ORDER_JOURNAL].includes(file);
+      const privateData = [USERS_FILE, ORDERS_FILE, ORDER_JOURNAL, NEWSLETTER_FILE].includes(file);
       await fs.promises.writeFile(temporary, JSON.stringify(value, null, 2), { mode: privateData ? 0o600 : 0o666 });
       await fs.promises.rename(temporary, file);
     } finally {
@@ -107,17 +109,99 @@ const workflows = customerWorkflows(DATA);
 const support = require('./support-store')(path.join(DATA, 'support.json'), {
   json, body, onNewChat: id => workflows.alert('chat-' + id, 'New JZ Support conversation', 'support')
 });
+const newsletter = require('./newsletter-store')({
+  read() {
+    try {
+      return JSON.parse(fs.readFileSync(NEWSLETTER_FILE, 'utf8'));
+    } catch (error) {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    }
+  },
+  write: entries => writeJson(NEWSLETTER_FILE, entries),
+  validEmail
+});
+const services = new Map([
+  ['web', 'Website design and development'],
+  ['photo', 'Photography'],
+  ['content', 'Content production'],
+  ['other', 'Something else']
+]);
 
-function allowCheckout(req) {
+function listedProduct(id) {
+  return readJson(PRODUCTS_FILE).find(product => product.id === id && product.active !== false);
+}
+
+const highlightError = 'Enter a highlight title and a start and end time. End must be after start and the clip can be up to three minutes.';
+
+function streamHighlight(data) {
+  const title = clean(data.highlightTitle, 100);
+  if (!title) return null;
+  const start = Number(data.highlightStart);
+  const end = Number(data.highlightEnd);
+  if (!clean(String(data.highlightStart ?? '')) || !clean(String(data.highlightEnd ?? '')) ||
+      !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start || end - start > 180) return false;
+  return { title, start, end };
+}
+
+async function siteForm(req, res, url) {
+  if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
+    return json(res, 415, { error: 'Send this form from its page.' });
+  }
+  let input;
+  try {
+    input = await body(req, 12_000);
+  } catch (error) {
+    if (error.message !== 'Invalid JSON') throw error;
+    return json(res, 400, { error: 'The form could not be read.' });
+  }
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return json(res, 400, { error: 'Invalid form.' });
+  if (url.pathname.startsWith('/api/newsletter/')) {
+    if (!allowAttempts(req, newsletterAttempts)) return json(res, 429, { error: 'Too many attempts. Try again in a minute.' });
+    const result = await (url.pathname.endsWith('/subscribe') ? newsletter.subscribe(input) : newsletter.manage(input));
+    return json(res, result.status, result.value);
+  }
+  const name = clean(input.name, 80);
+  const email = typeof input.email === 'string' ? input.email.trim() : '';
+  const details = clean(input.message, 1500);
+  if (!name || !validEmail(email)) return json(res, 400, { error: 'Enter your name and a valid email address.' });
+  let message;
+  if (input.kind === 'vehicle') {
+    const product = listedProduct(clean(input.productId, 120));
+    if (!product || product.category !== 'cars' || product.stock <= 0) {
+      return json(res, 404, { error: 'This vehicle is no longer available for viewings.' });
+    }
+    const preferredDate = clean(input.preferredDate, 10);
+    if (preferredDate && !/^\d{4}-\d{2}-\d{2}$/.test(preferredDate)) {
+      return json(res, 400, { error: 'Choose a valid viewing date.' });
+    }
+    const phone = clean(input.phone, 40);
+    message = ['Vehicle viewing request', product.name + ' (' + product.id + ')',
+      preferredDate && 'Preferred date: ' + preferredDate, phone && 'Phone: ' + phone, details].filter(Boolean).join('\n');
+  } else if (input.kind === 'project' && services.has(input.service) && details) {
+    const budget = clean(input.budget, 80);
+    const timeline = clean(input.timeline, 80);
+    message = ['Project inquiry', services.get(input.service), budget && 'Budget: ' + budget,
+      timeline && 'Timeline: ' + timeline, details].filter(Boolean).join('\n');
+  } else {
+    return json(res, 400, { error: 'Choose a service and tell me about your project.' });
+  }
+  const result = await support.createInquiry(req, {
+    name, email, message, messageId: clean(input.messageId, 36), channel: input.kind
+  });
+  return json(res, result.status, result.value);
+}
+
+function allowAttempts(req, attempts = checkoutAttempts) {
   const now = Date.now();
-  for (const [peer, entry] of checkoutAttempts) {
-    if (entry.expires <= now) checkoutAttempts.delete(peer);
+  for (const [peer, entry] of attempts) {
+    if (entry.expires <= now) attempts.delete(peer);
   }
   const peer = req.socket.remoteAddress;
-  const entry = checkoutAttempts.get(peer) || { count: 0, expires: now + 60_000 };
+  const entry = attempts.get(peer) || { count: 0, expires: now + 60_000 };
   if (entry.count >= 30) return false;
   entry.count += 1;
-  checkoutAttempts.set(peer, entry);
+  attempts.set(peer, entry);
   return true;
 }
 
@@ -260,6 +344,9 @@ async function api(req,res,url) {
   }
   if (url.pathname === '/api/support/chat') return support.customerChat(req, res);
   if (url.pathname === '/api/support/updates') return support.updates(req, res);
+  if (req.method === 'POST' && ['/api/inquiries', '/api/newsletter/subscribe', '/api/newsletter/manage'].includes(url.pathname)) {
+    return siteForm(req, res, url);
+  }
   if (req.method === 'POST' && url.pathname === '/api/academy/stripe-webhook' && workflows.stripeEnabled) {
     const accepted = await workflows.webhook(await rawBody(req, 512_000), req.headers['stripe-signature']);
     return json(res, accepted ? 200 : 400, { accepted });
@@ -294,8 +381,16 @@ async function api(req,res,url) {
   if (req.method==='GET' && url.pathname==='/api/products') {
     return json(res,200,readJson(PRODUCTS_FILE).filter(product=>product.active!==false));
   }
+  if (req.method === 'GET' && url.pathname === '/api/product') {
+    const product = listedProduct(url.searchParams.get('id'));
+    return product ? json(res, 200, product) : json(res, 404, { error: 'This listing is unavailable.' });
+  }
   if (req.method==='GET' && url.pathname==='/api/store-settings') {
     const settings=business.read('settings',business.defaults); return json(res,200,{currency:settings.currency,taxRate:settings.taxRate,deliveryZones:settings.deliveryZones,contactEmail:settings.contactEmail,contactPhone:settings.contactPhone});
+  }
+  if (req.method === 'GET' && url.pathname === '/api/services') {
+    const { servicePrices = {} } = business.read('settings', business.defaults);
+    return json(res, 200, { servicePrices });
   }
   if (req.method==='GET' && url.pathname==='/api/streams') {
     return json(res,200,readJson(STREAMS_FILE).filter(stream=>stream.published!==false).sort((a,b)=>(Number(b.featured)-Number(a.featured))||String(b.date).localeCompare(String(a.date))));
@@ -346,7 +441,7 @@ async function api(req,res,url) {
     if (action === 'checkout' && req.method === 'POST' && lesson.access === 'paid' && workflows.stripeEnabled) {
       const { email } = await body(req, 2000) || {};
       if (!validEmail(email)) return json(res, 400, { error: 'Enter a valid email address.' });
-      if (!allowCheckout(req)) return json(res, 429, { error: 'Please wait a minute and try again.' });
+      if (!allowAttempts(req)) return json(res, 429, { error: 'Please wait a minute and try again.' });
       if (await workflows.lessonAccess(req, course, lesson)) return json(res, 200, { alreadyPaid: true });
       try {
         return json(res, 200, await workflows.startCheckout(req, res, course, lesson, email.trim().toLowerCase()));
@@ -356,7 +451,7 @@ async function api(req,res,url) {
       }
     }
     if (action === 'payment-return' && req.method === 'POST' && lesson.access === 'paid' && workflows.stripeEnabled) {
-      if (!allowCheckout(req)) return json(res, 429, { error: 'Please wait a minute before checking payment again.' });
+      if (!allowAttempts(req)) return json(res, 429, { error: 'Please wait a minute before checking payment again.' });
       try {
         const granted = await workflows.returnFromCheckout(req, res, course, lesson);
         return json(res, 200, { granted, checkout: true, ...(granted && { content: lesson.content }) });
@@ -444,6 +539,10 @@ async function api(req,res,url) {
   if (req.method === 'POST' && url.pathname === '/api/admin/logout') {
     sessions.delete((req.headers.authorization || '').replace('Bearer ', ''));
     return json(res, 200, { ok: true });
+  }
+  if (req.method === 'GET' && url.pathname === '/api/admin/newsletter') {
+    if (session.user.role !== 'owner') return json(res, 403, { error: 'Subscriber access requires the owner account.' });
+    return json(res, 200, newsletter.list());
   }
   const supportRoute = url.pathname.match(/^\/api\/admin\/support\/(conversations|updates)(?:\/([a-f0-9-]{36}))?$/);
   if (req.method === 'GET' && url.pathname === '/api/admin/alerts') {
@@ -562,14 +661,16 @@ async function api(req,res,url) {
     if(!extension)return json(res,415,{error:'Choose an MP4, WebM, OGG, or MOV video.'});
     const title=clean(url.searchParams.get('title'),80),game=clean(url.searchParams.get('game'),50),date=clean(url.searchParams.get('date'),20);
     if(!title||!game||!/^\d{4}-\d{2}-\d{2}$/.test(date))return json(res,400,{error:'Title, category, and a valid date are required.'});
+    const highlight = streamHighlight(Object.fromEntries(url.searchParams));
+    if (highlight === false) return json(res, 400, { error: highlightError });
     const id=crypto.randomUUID(),name=`stream-${id}${extension}`;
     const size=await writeUpload(req,path.join(UPLOADS,name),500_000_000);
     if(size===null)return json(res,413,{error:'Video must be smaller than 500MB.'});
     if(size===0)return json(res,400,{error:'The selected video is empty.'});
-    const streams=readJson(STREAMS_FILE),stream={id,title,game,date,src:`assets/uploads/${name}`,size,published:url.searchParams.get('published')!=='false',featured:url.searchParams.get('featured')==='true',createdAt:new Date().toISOString()};if(stream.featured)streams.forEach(item=>item.featured=false);streams.unshift(stream);await writeJson(STREAMS_FILE,streams);business.audit('stream.created',stream.title,session.user.username);return json(res,201,stream);
+    const streams=readJson(STREAMS_FILE),stream={id,title,game,date,src:`assets/uploads/${name}`,size,published:url.searchParams.get('published')!=='false',featured:url.searchParams.get('featured')==='true',createdAt:new Date().toISOString(),...(highlight && { highlight })};if(stream.featured)streams.forEach(item=>item.featured=false);streams.unshift(stream);await writeJson(STREAMS_FILE,streams);business.audit('stream.created',stream.title,session.user.username);return json(res,201,stream);
   }
   const streamMatch=url.pathname.match(/^\/api\/admin\/streams\/([^/]+)$/);
-  if(streamMatch&&req.method==='PATCH') { const data=await body(req,50000),streams=readJson(STREAMS_FILE),stream=streams.find(item=>item.id===decodeURIComponent(streamMatch[1]));if(!stream)return json(res,404,{error:'Stream not found'});if(data.title!==undefined)stream.title=clean(data.title,80);if(data.game!==undefined)stream.game=clean(data.game,50);if(data.date!==undefined&&/^\d{4}-\d{2}-\d{2}$/.test(data.date))stream.date=data.date;if(typeof data.published==='boolean')stream.published=data.published;if(typeof data.featured==='boolean'){if(data.featured)streams.forEach(item=>item.featured=false);stream.featured=data.featured}await writeJson(STREAMS_FILE,streams);business.audit('stream.updated',stream.title,session.user.username);return json(res,200,stream); }
+  if(streamMatch&&req.method==='PATCH') { const data=await body(req,50000); if(!data||typeof data!=='object'||Array.isArray(data))return json(res,400,{error:'Invalid replay.'}); const streams=readJson(STREAMS_FILE),stream=streams.find(item=>item.id===decodeURIComponent(streamMatch[1]));if(!stream)return json(res,404,{error:'Stream not found'});if(data.highlightTitle !== undefined) { const highlight = streamHighlight(data); if (highlight === false) return json(res, 400, { error: highlightError }); if (highlight) stream.highlight = highlight; else delete stream.highlight; } if(data.title!==undefined)stream.title=clean(data.title,80);if(data.game!==undefined)stream.game=clean(data.game,50);if(data.date!==undefined&&/^\d{4}-\d{2}-\d{2}$/.test(data.date))stream.date=data.date;if(typeof data.published==='boolean')stream.published=data.published;if(typeof data.featured==='boolean'){if(data.featured)streams.forEach(item=>item.featured=false);stream.featured=data.featured}await writeJson(STREAMS_FILE,streams);business.audit('stream.updated',stream.title,session.user.username);return json(res,200,stream); }
   if(streamMatch&&req.method==='DELETE') { const streams=readJson(STREAMS_FILE),stream=streams.find(item=>item.id===decodeURIComponent(streamMatch[1]));if(!stream)return json(res,404,{error:'Stream not found'});const file=path.resolve(ROOT,stream.src);if(file.startsWith(UPLOADS+path.sep))await fs.promises.rm(file,{force:true});await writeJson(STREAMS_FILE,streams.filter(item=>item.id!==stream.id));business.audit('stream.deleted',stream.title,session.user.username);return json(res,200,{ok:true}); }
   if (req.method==='POST' && url.pathname==='/api/admin/products') {
     const data=await body(req,200000); if(!clean(data.name)||!clean(data.category)||!(Number(data.price)>=0))return json(res,400,{error:'Name, category, and valid price are required.'});
@@ -625,7 +726,12 @@ async function api(req,res,url) {
   if(req.method==='GET'&&url.pathname==='/api/admin/customers')return json(res,200,business.customers(readJson(ORDERS_FILE)));
   if(req.method==='GET'&&url.pathname==='/api/admin/reports')return json(res,200,business.report(readJson(ORDERS_FILE),readJson(PRODUCTS_FILE)));
   if(req.method==='GET'&&url.pathname==='/api/admin/settings')return json(res,200,business.read('settings',business.defaults));
-  if(req.method==='PUT'&&url.pathname==='/api/admin/settings'){const data=await body(req,100000);const settings={...business.defaults,...data,taxRate:Number(data.taxRate)||0,lowStockThreshold:Math.max(0,Number(data.lowStockThreshold)||0),deliveryZones:(data.deliveryZones||[]).map(z=>({id:clean(z.id,30),name:clean(z.name,80),fee:money(z.fee)}))};business.write('settings',settings);business.audit('settings.updated','Store settings changed');return json(res,200,settings);}
+  if(req.method==='PUT'&&url.pathname==='/api/admin/settings'){const data=await body(req,100000);const settings={...business.defaults,...data,taxRate:Number(data.taxRate)||0,lowStockThreshold:Math.max(0,Number(data.lowStockThreshold)||0),deliveryZones:(data.deliveryZones||[]).map(z=>({id:clean(z.id,30),name:clean(z.name,80),fee:money(z.fee)}))};const prices = data.servicePrices ?? business.read('settings', business.defaults).servicePrices;
+    settings.servicePrices = Object.fromEntries(['web', 'photo', 'content'].flatMap(key => {
+      const price = Number(prices?.[key]);
+      return Number.isFinite(price) && price > 0 ? [[key, money(price)]] : [];
+    }));
+    business.write('settings',settings);business.audit('settings.updated','Store settings changed');return json(res,200,settings);}
   if(req.method==='GET'&&url.pathname==='/api/admin/discounts')return json(res,200,business.read('discounts'));
   if(req.method==='POST'&&url.pathname==='/api/admin/discounts'){const data=await body(req,50000),discounts=business.read('discounts'),discount={id:crypto.randomUUID(),code:clean(data.code,30).toUpperCase(),type:data.type==='fixed'?'fixed':'percent',value:Math.max(0,Number(data.value)||0),expiresAt:clean(data.expiresAt,30),active:data.active!==false};if(!discount.code)return json(res,400,{error:'Discount code is required'});discounts.unshift(discount);business.write('discounts',discounts);business.audit('discount.created',discount.code);return json(res,201,discount);}
   const discountMatch=url.pathname.match(/^\/api\/admin\/discounts\/([^/]+)$/);if(discountMatch&&req.method==='DELETE'){const discounts=business.read('discounts'),next=discounts.filter(d=>d.id!==decodeURIComponent(discountMatch[1]));business.write('discounts',next);business.audit('discount.deleted',decodeURIComponent(discountMatch[1]));return json(res,200,{ok:true});}
@@ -638,21 +744,82 @@ async function api(req,res,url) {
   return json(res,404,{error:'Admin route not found'});
 }
 
-function normalizeProduct(data){return{name:clean(data.name,100),category:clean(data.category,30).toLowerCase(),price:money(data.price),stock:Math.max(0,Math.floor(Number(data.stock)||0)),condition:['new','used','refurbished'].includes(data.condition)?data.condition:'new',description:clean(data.description,500),image:clean(data.image,500),art:clean(data.art,40),active:data.active!==false};}
+function normalizeProduct(data) {
+  const category = clean(data.category, 30).toLowerCase();
+  const item = {
+    name: clean(data.name, 100), category, price: money(data.price), stock: Math.max(0, Math.floor(Number(data.stock) || 0)),
+    condition: ['new', 'used', 'refurbished'].includes(data.condition) ? data.condition : 'new',
+    description: clean(data.description, 500), image: clean(data.image, 500), active: data.active !== false
+  };
+  if (data.art !== undefined) item.art = clean(data.art, 40);
+  if (Array.isArray(data.images)) {
+    item.images = [...new Set(data.images.slice(0, 8).map(value => clean(value, 500)).filter(value =>
+      /^(?:https:\/\/|\/?assets\/)/i.test(value) && value !== item.image))];
+  }
+  if (data.vehicle !== undefined) {
+    item.vehicle = category === 'cars' ? {
+      year: clean(data.vehicle?.year, 4), mileage: clean(data.vehicle?.mileage, 45), location: clean(data.vehicle?.location, 100)
+    } : null;
+  }
+  return item;
+}
+
+const htmlText = value => String(value ?? '').replace(/[&<>"']/g, character =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+
+function serveProductPage(req, res, url) {
+  const product = listedProduct(url.searchParams.get('id'));
+  const title = product ? product.name + ' | JZ Market' : 'Listing unavailable | JZ Market';
+  const description = (product?.description || 'Browse products at JZ Market.').replace(/[#*_\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
+  let origin = url.origin;
+  try {
+    const publicUrl = new URL(process.env.PUBLIC_BASE_URL || '');
+    if (['http:', 'https:'].includes(publicUrl.protocol)) origin = publicUrl.origin;
+  } catch {}
+  let shareImage = '';
+  try {
+    const source = product?.image || product?.images?.[0];
+    const image = source && new URL(source, origin + '/');
+    if (image && ['http:', 'https:'].includes(image.protocol)) {
+      shareImage = '<meta property="og:image" content="' + htmlText(image.href) + '">';
+    }
+  } catch {}
+  const canonical = origin + '/product.html' + (product ? '?id=' + encodeURIComponent(product.id) : '');
+  const values = {
+    TITLE: htmlText(title),
+    DESCRIPTION: htmlText(description),
+    CANONICAL: htmlText(canonical),
+    SHARE_IMAGE: shareImage,
+    LISTING_STATUS: product ? 'Loading listing…' : 'This listing is unavailable.'
+  };
+  const page = fs.readFileSync(path.join(ROOT, 'product.html'), 'utf8').replace(/\{\{([A-Z_]+)\}\}/g, (_, key) => values[key]);
+  res.writeHead(product ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+  res.end(req.method === 'HEAD' ? undefined : page);
+}
 
 function isPublicFile(file) {
   if (!file.startsWith(ROOT + path.sep)) return false;
   const relative = path.relative(ROOT, file).split(path.sep).join('/').toLowerCase();
   if (/^assets\/(?:[\w.-]+\/)*[\w.-]+\.(?:png|jpe?g|svg|webp|mp4|webm|ogg|ogv|mov|ico)$/.test(relative)) return true;
   return /^[\w-]+\.(?:html|css|js|ico)$/.test(relative)
-    && !['server.js', 'business.js', 'owner-account.js', 'academy-store.js', 'support-store.js', 'customer-workflows.js'].includes(relative);
+    && !['server.js', 'business.js', 'owner-account.js', 'academy-store.js', 'support-store.js', 'customer-workflows.js', 'newsletter-store.js', 'product.html'].includes(relative);
 }
 
 function serveStatic(req,res,url){res.setHeader('X-Content-Type-Options','nosniff');let relative=decodeURIComponent(url.pathname);const adminSection=ADMIN_SECTION_REDIRECTS.get(relative);if(adminSection){res.writeHead(302,{Location:'/admin.html#'+adminSection,'Cache-Control':'no-store'});return res.end();}if(relative==='/')relative='/index.html';const file=path.resolve(ROOT,`.${relative}`);if(!isPublicFile(file)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404,{'Content-Type':'text/plain'});return res.end('404 - File not found');}return serveFile(req,res,file);}
 
 function serveFile(req,res,file,cacheControl='no-cache'){res.setHeader('X-Content-Type-Options','nosniff');const stat=fs.statSync(file),type=mime[path.extname(file).toLowerCase()]||'application/octet-stream',range=req.headers.range;if(range){const match=range.match(/^bytes=(\d*)-(\d*)$/);if(!match||(!match[1]&&!match[2])){res.writeHead(416,{'Content-Range':`bytes */${stat.size}`});return res.end()}const suffix=!match[1]&&match[2]?Number(match[2]):0,start=suffix?Math.max(0,stat.size-suffix):Number(match[1]),end=suffix?stat.size-1:(match[2]?Math.min(Number(match[2]),stat.size-1):stat.size-1);if(!Number.isFinite(start)||!Number.isFinite(end)||start>end||start>=stat.size){res.writeHead(416,{'Content-Range':`bytes */${stat.size}`});return res.end()}res.writeHead(206,{'Content-Type':type,'Content-Length':end-start+1,'Content-Range':`bytes ${start}-${end}/${stat.size}`,'Accept-Ranges':'bytes','Cache-Control':cacheControl});if(req.method==='HEAD')return res.end();return fs.createReadStream(file,{start,end}).pipe(res)}res.writeHead(200,{'Content-Type':type,'Content-Length':stat.size,'Accept-Ranges':'bytes','Cache-Control':cacheControl});if(req.method==='HEAD')return res.end();fs.createReadStream(file).pipe(res);}
 
-const server=http.createServer(async(req,res)=>{const url=new URL(req.url,`http://${req.headers.host||'localhost'}`);try{if(url.pathname.startsWith('/api/'))await api(req,res,url);else serveStatic(req,res,url);}catch(error){console.error(error);if(!res.headersSent)json(res,error.message==='Request too large'?413:500,{error:error.message||'Server error'});}});
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    if (url.pathname.startsWith('/api/')) await api(req, res, url);
+    else if (['GET', 'HEAD'].includes(req.method) && decodeURIComponent(url.pathname).toLowerCase() === '/product.html') serveProductPage(req, res, url);
+    else serveStatic(req, res, url);
+  } catch (error) {
+    console.error(error);
+    if (!res.headersSent) json(res, error.message === 'Request too large' ? 413 : 500, { error: error.message || 'Server error' });
+  }
+});
 recoverOrder().then(() => {
   server.listen(PORT, HOST, () => console.log(`JZ Commerce running at http://${HOST}:${PORT}`));
 }).catch(error => {

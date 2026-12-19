@@ -1,3 +1,5 @@
+import { renderProject } from './academy-projects.js';
+
 const catalog = document.querySelector('#academyCourses');
 const library = document.querySelector('#lessons');
 const libraryTitle = document.querySelector('#lesson-title');
@@ -15,6 +17,8 @@ const cardTemplate = document.querySelector('#academyCard');
 const workspace = document.querySelector('#learningSpace');
 const workspaceTitle = document.querySelector('#workspace-title');
 const curriculum = document.querySelector('#courseLessons');
+const projectPanel = document.querySelector('#academyProject');
+const projectLink = document.querySelector('#academyProjectLink');
 const lessonTitle = document.querySelector('#currentLesson');
 const lessonPosition = document.querySelector('#lessonPosition');
 const lessonContent = document.querySelector('#lessonContent');
@@ -176,6 +180,9 @@ function renderLesson() {
   complete.disabled = locked;
   previous.disabled = lessonIndex === 0;
   next.disabled = lessonIndex === total - 1;
+  projectLink.href = '#course/' + activeCourse.id + '/project';
+  projectPanel.hidden = lessonIndex !== total - 1;
+  if (!projectPanel.hidden) renderProject(projectPanel, activeCourse, state, persist);
   renderProgress();
 }
 
@@ -238,7 +245,8 @@ function openCourse(focusLibrary = false) {
   }
   activeCourse = course;
   const state = courseState(course);
-  lessonIndex = Math.max(0, course.lessons.findIndex(lesson => lesson.id === (lessonId || state.lastLesson)));
+  const showProject = lessonId === 'project';
+  lessonIndex = showProject ? course.lessons.length - 1 : Math.max(0, course.lessons.findIndex(lesson => lesson.id === (lessonId || state.lastLesson)));
   state.lastLesson = course.lessons[lessonIndex].id;
   persist();
   library.hidden = true;
@@ -251,8 +259,13 @@ function openCourse(focusLibrary = false) {
     const returning = returningTo === courseHash && new URLSearchParams(location.search).has('payment');
     void loadPaidAccess(course, lesson, code ? 'unlock' : returning ? 'payment-return' : 'access', code && { code });
   }
-  (lessonId ? lessonTitle : workspaceTitle).focus({ preventScroll: true });
-  workspace.scrollIntoView({ block: 'start' });
+  if (showProject) {
+    projectPanel.querySelector('h4').focus({ preventScroll: true });
+    projectPanel.scrollIntoView({ block: 'start' });
+  } else {
+    (lessonId ? lessonTitle : workspaceTitle).focus({ preventScroll: true });
+    workspace.scrollIntoView({ block: 'start' });
+  }
 }
 
 function goToLesson(index) {
