@@ -32,7 +32,17 @@ module.exports = function supportStore(file, { json, body, onNewChat }) {
 
   async function read() {
     try {
-      return JSON.parse(await fs.readFile(file, 'utf8'));
+      const saved = JSON.parse(await fs.readFile(file, 'utf8'));
+      if (saved === null) return emptyStore();
+      if (Array.isArray(saved)) return { conversations: saved, updates: [] };
+      if (typeof saved !== 'object') throw new Error('Invalid support data format.');
+
+      const conversations = saved.conversations ?? [];
+      const updates = saved.updates ?? [];
+      if (!Array.isArray(conversations) || !Array.isArray(updates)) {
+        throw new Error('Support data must contain conversation and update lists.');
+      }
+      return { ...saved, conversations, updates };
     } catch (error) {
       if (error.code === 'ENOENT') return emptyStore();
       throw error;
